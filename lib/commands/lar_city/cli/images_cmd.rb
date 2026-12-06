@@ -57,7 +57,10 @@ module LarCity
           say_error I18n.t('commands.images.build.failure_message', name: service_name, error_details: 'TBD')
           return
         end
-        say_success I18n.t('commands.images.build.success_message', name: service_name, image_id: container_name)
+        say_success I18n.t(
+          'commands.images.build.success_message',
+          name: service_name, image_id: built_image_id || container_name
+        )
 
         version = 'latest'
         @tag_result =
@@ -83,7 +86,6 @@ module LarCity
         )
         return unless options[:push]
 
-        # TODO: [LAR-338] Extract image_id from this content pattern: naming to registry.fly.io/cami-lab-worker:latest
         check_registry_image_tag!
 @registry_auth_result = run('fly auth docker', io_mode: :eval_with_result, mode: :always_run)
         say_debug("Registry login result: #{registry_auth_result.inspect}")
@@ -121,6 +123,17 @@ module LarCity
               expected format 'registry-host/image-name:version-tag'.
             MSG
           end
+        end
+
+        # The image reference Docker wrote the build under, read from its
+        # output (e.g. "naming to registry.fly.io/cami-lab-worker:latest done"),
+        # so the success message reports what was built rather than the name we
+        # expected. nil when the output wasn't captured (dry run, or a
+        # Process::Status) or the builder printed no naming line.
+        def built_image_id(output = result)
+          return unless output.is_a?(String)
+
+          output[%r{naming to (\S+)}, 1]
         end
 
         def check_required_env_vars!
