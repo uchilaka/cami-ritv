@@ -125,6 +125,13 @@ if [[ -n "$ADOPTED_PATH" && "$ADOPTED_PATH" != "$WORKTREE" ]]; then
   WORKTREE="$ADOPTED_PATH"
 fi
 
+# The path is written into env files that .envrc sources as shell (step 6), so
+# refuse anything that could break out of the quotes or start a new line there.
+# Checked before anything is created, so a refusal leaves nothing behind.
+case "$WORKTREE" in
+  *[\"\$\`\\]* | *$'\n'*) die "worktree path ${WORKTREE} holds a character that cannot be written into an env file" ;;
+esac
+
 if [[ -n "$BASE_REF_ARG" ]]; then
   BASE_REF="$BASE_REF_ARG"
 elif BASE_REF="$(git -C "$REPO_ROOT" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)"; then
@@ -259,18 +266,16 @@ if ! (cd "$WORKTREE" && direnv status 2>/dev/null) | grep -qx 'Found RC allowed 
 fi
 
 # 6. Copy the gitignored files a checkout cannot produce, only where absent, so
-# a re-run never clobbers a worktree's own edits. Production and staging
-# secrets are deliberately left behind: a feature worktree has no use for them,
-# and every copy is one more place they can leak from.
+# a re-run never clobbers a worktree's own edits. This is an allowlist on
+# purpose: a feature worktree needs development and test, and every copy is one
+# more place a secret can leak from. Deployed environments' keys and env files
+# (production, staging, lab, beta, and any added later) stay behind, as does
+# git-crypt.key, which the worktree already has in its gitdir (step 2).
 #
 # A copied env file carries the main checkout's hardcoded PROJECT_ROOT (LAR-358),
 # which would quietly point the worktree at main. So any PROJECT_ROOT= line in a
 # file copied here is rewritten to the worktree. Files already in the worktree
 # are left alone; the self-check below catches a stale one.
-case "$WORKTREE" in
-  *[\"\$\`\\]*) die "worktree path ${WORKTREE} holds a character that cannot be written into an env file" ;;
-esac
-
 rewrite_project_root() {
   local file="$1" tmp
   grep -Eq '^[[:space:]]*(export[[:space:]]+)?PROJECT_ROOT=' "$file" || return 0
@@ -291,9 +296,6 @@ copy_local() {
   local src="$1" rel dest
   [[ -f "$src" ]] || return 0
   rel="${src#"$REPO_ROOT"/}"
-  case "$(basename "$rel")" in
-    *production* | *staging*) return 0 ;;
-  esac
   dest="${WORKTREE}/${rel}"
   [[ -e "$dest" ]] && return 0
   mkdir -p "$(dirname "$dest")"
@@ -304,9 +306,9 @@ copy_local() {
   changed
 }
 
-# Unmatched globs stay literal and fail copy_local's -f test, so no nullglob.
-for src in "$REPO_ROOT/.env.local" "$REPO_ROOT/.env.tpl" "$REPO_ROOT"/.env.*.local \
-  "$REPO_ROOT"/config/credentials/*.key; do
+for src in "$REPO_ROOT/.env.local" "$REPO_ROOT/.env.tpl" \
+  "$REPO_ROOT/.env.development.local" "$REPO_ROOT/.env.test.local" \
+  "$REPO_ROOT/config/credentials/development.key" "$REPO_ROOT/config/credentials/test.key"; do
   copy_local "$src"
 done
 

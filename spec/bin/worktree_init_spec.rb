@@ -26,6 +26,9 @@ RSpec.describe 'bin/worktree-init' do
       'config/credentials/production.key' => "prod-key-sentinel-0006\n",
       'config/credentials/staging.key' => "staging-key-sentinel-0007\n",
       'config/credentials/git-crypt.key' => "gitcrypt-key-sentinel-0008\n",
+      'config/credentials/lab.key' => "lab-key-sentinel-0010\n",
+      'config/credentials/beta.key' => "beta-key-sentinel-0011\n",
+      '.env.lab.local' => "export LAB_TOKEN=lab-sentinel-0012\n",
     }
   end
 
@@ -179,19 +182,29 @@ RSpec.describe 'bin/worktree-init' do
       expect(shim_calls).to include('mise trust', 'direnv allow')
     end
 
-    it 'copies the local env files and the non-production credential keys' do
+    it 'copies the local env files and the development and test credential keys' do
       run_init('tmp-a')
       %w[.env.local .env.test.local .env.development.local config/credentials/development.key
-         config/credentials/test.key config/credentials/git-crypt.key].each do |path|
+         config/credentials/test.key].each do |path|
         expect(File).to exist(File.join(worktree, path)), "#{path} was not copied"
       end
     end
 
-    it 'never copies production or staging secrets' do
+    # An allowlist, not a denylist: a deployed environment's secrets (lab, beta, and any
+    # added later) and the repo's git-crypt master key have no place in a feature worktree.
+    it 'copies no other secrets' do
       run_init('tmp-a')
-      %w[.env.production.local config/credentials/production.key config/credentials/staging.key].each do |path|
+      %w[.env.production.local .env.lab.local config/credentials/production.key config/credentials/staging.key
+         config/credentials/lab.key config/credentials/beta.key config/credentials/git-crypt.key].each do |path|
         expect(File).not_to exist(File.join(worktree, path)), "#{path} should not be copied"
       end
+    end
+
+    it 'refuses a worktree name that could inject a line into a sourced env file' do
+      out, status = run_init("bad\nname", '--no-install')
+      expect(status).not_to be_success
+      expect(out).to include('cannot be written into an env file')
+      expect(Dir).not_to exist(worktrees)
     end
 
     it 'keeps copied files private to the owner' do
