@@ -143,6 +143,62 @@ module LarCity
 
         it { expect { hosts }.to raise_error(ArgumentError, %r{staging}) }
       end
+
+      # An empty config.hosts turns HostAuthorization off entirely, so an environment that
+      # resolves no hosts must fail to boot rather than allow every Host header.
+      context 'when the environment resolves no hosts' do
+        let(:yaml) do
+          <<~YAML
+            shared:
+              hosts: []
+            staging:
+              hosts: []
+          YAML
+        end
+
+        it { expect { hosts }.to raise_error(ArgumentError, %r{no hosts for staging}) }
+      end
+
+      # A blank host would allow an empty Host header, and becomes a CORS origin pattern
+      # that matches any origin.
+      context 'when a host is blank' do
+        let(:yaml) do
+          <<~YAML
+            staging:
+              hosts:
+                - staging.example.test
+                -
+          YAML
+        end
+
+        it { expect { hosts }.to raise_error(ArgumentError, %r{blank host in staging}) }
+      end
+
+      context 'when a host renders blank from ERB' do
+        let(:yaml) do
+          <<~YAML
+            staging:
+              hosts:
+                - staging.example.test
+                - "<%= '  ' %>"
+          YAML
+        end
+
+        it { expect { hosts }.to raise_error(ArgumentError, %r{blank host in staging}) }
+      end
+
+      context 'when asked for the shared section as an environment' do
+        let(:env) { 'shared' }
+        let(:yaml) do
+          <<~YAML
+            shared:
+              hosts:
+                - shared.example.test
+          YAML
+        end
+
+        it { expect { hosts }.to raise_error(KeyError, %r{shared}) }
+      end
     end
 
     describe 'config/allowed_hosts.yml' do

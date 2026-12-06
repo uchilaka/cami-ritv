@@ -22,15 +22,20 @@ module LarCity
       # @param env [String, Symbol] the environment section to read, e.g. Rails.env
       # @param path [String, Pathname] the YAML file
       # @return [Array<String>] shared hosts first, then the environment's, without repeats
-      # @raise [KeyError] when the file has no section for env. Failing to boot beats
-      #   quietly allowing only the shared hosts.
-      # @raise [ArgumentError] when a section's `hosts` is not a list
+      # @raise [KeyError] when the file has no section for env (or env is `shared`).
+      #   Failing to boot beats quietly allowing only the shared hosts.
+      # @raise [ArgumentError] when a section's `hosts` is not a list, a host is blank, or
+      #   env resolves no hosts at all. An empty config.hosts switches HostAuthorization
+      #   off, and a blank host allows an empty Host header (and, in cors.rb, any origin).
       def for(env, path: DEFAULT_PATH)
         config = ActiveSupport::ConfigurationFile.parse(path.to_s).deep_stringify_keys
         env = env.to_s
-        raise KeyError, "#{path} has no section for the #{env} environment" unless config.key?(env)
+        raise KeyError, "#{path} has no section for the #{env} environment" if env == 'shared' || !config.key?(env)
 
-        (hosts_in(config, 'shared') + hosts_in(config, env)).map(&:to_s).uniq
+        hosts = (hosts_in(config, 'shared') + hosts_in(config, env)).uniq
+        raise ArgumentError, "#{path} lists no hosts for #{env}" if hosts.empty?
+
+        hosts
       end
 
       private
@@ -39,11 +44,17 @@ module LarCity
         return [] unless config.key?(section)
 
         entry = config[section]
-        hosts = entry.is_a?(Hash) ? entry['hosts'] : entry
-        return hosts if hosts.is_a?(Array) && entry.is_a?(Hash)
+        unless entry.is_a?(Hash) && entry['hosts'].is_a?(Array)
+          raise ArgumentError,
+                "#{section} in allowed_hosts.yml must be a map with a `hosts:` list, got #{entry.inspect}"
+        end
 
-        raise ArgumentError,
-              "#{section} in allowed_hosts.yml must be a map with a `hosts:` list, got #{entry.inspect}"
+        entry['hosts'].map do |host|
+          host = host.to_s.strip
+          raise ArgumentError, "blank host in #{section} in allowed_hosts.yml" if host.empty?
+
+          host
+        end
       end
     end
   end
