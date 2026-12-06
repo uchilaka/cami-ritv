@@ -141,9 +141,13 @@ FROM web AS dev
 # https://github.com/ohmyzsh/ohmyzsh/commits/master and bump the default below.
 # Auto-update is disabled in .zshrc: the checkout has no remote, and updating would
 # defeat the pin anyway.
+# Keep this default in step with the same ARG in Dockerfile.worker. The build rejects anything
+# but a full 40-character SHA: a branch name would fetch fine and silently unpin.
 ARG OH_MY_ZSH_SHA=2dee1cb94f5221de0bc13f4f3fa3680d58207f9e
 ENV SHELL=/usr/bin/zsh
-RUN apt-get update -qq && \
+RUN { case "$OH_MY_ZSH_SHA" in *[!0-9a-f]*|'') false ;; esac && [ "${#OH_MY_ZSH_SHA}" -eq 40 ]; } || \
+  { echo 'OH_MY_ZSH_SHA must be a full 40-character commit SHA' >&2; exit 1; } ; \
+  apt-get update -qq && \
   apt-get install -y --no-install-recommends zsh && \
   rm -rf /var/lib/apt/lists/* && \
   git init -q /root/.oh-my-zsh && \
