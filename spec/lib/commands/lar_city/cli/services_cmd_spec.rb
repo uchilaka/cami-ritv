@@ -62,13 +62,106 @@ RSpec.describe LarCity::CLI::ServicesCmd do
     end
   end
 
+  describe 'lookup command definition' do
+    subject(:lookup_command) { described_class.commands['lookup'] }
+
+    # LAR-326: --name was declared but never read, so it silently did nothing.
+    it 'does not declare a --name option' do
+      expect(lookup_command.options.keys.map(&:to_s)).not_to include('name')
+    end
+
+    it 'uses "look up" as the verb in its description' do
+      expect(lookup_command.description).to eq('Look up a service process')
+    end
+  end
+
   describe '#lookup' do
+    # `run` only parses lines when the caller passes a block, so the stub yields these
+    # canned `lsof -iTCP -sTCP:LISTEN -P -n` lines to whatever block #lookup supplies.
+    let(:lsof_lines) do
+      [
+        'COMMAND   PID USER   FD   TYPE DEVICE SIZE/OFF NODE NAME',
+        'node     1234 user   22u  IPv4  25812      0t0  TCP *:3000 (LISTEN)',
+        'python   5678 user   10u  IPv4  25814      0t0  TCP 127.0.0.1:8080 (LISTEN)',
+        'truncated line',
+      ]
+    end
+    let(:configured_ports) { %w[3000 8080] }
+    let(:lookup_by_configured_ports_enabled) { false }
+
+    before do
+      allow(command).to receive(:configured_ports).and_return(configured_ports)
+      allow(command).to receive(:ap)
+      allow(Flipper).to receive(:enabled?).and_call_original
+      allow(Flipper).to receive(:enabled?)
+                          .with(:feat__lookup_by_configured_ports)
+                          .and_return(lookup_by_configured_ports_enabled)
+      allow(command).to receive(:run) do |*_args, **_kwargs, &block|
+        lsof_lines.each { |line| block.call(line) } if block
+        nil
+      end
+    end
+
     context 'when no ports are configured' do
+      let(:configured_ports) { [] }
+
       it 'prints an error message' do
-        allow(command).to receive(:configured_ports).and_return([])
         command.lookup
         expect(command).to have_received(:say) do |*args|
           expect(args).to eq(['No configured ports found. Please ensure your environment variables are set correctly.', :red])
+        end
+      end
+    end
+
+    context 'when no port is given and lookup by configured ports is disabled' do
+      it 'asks for a port and runs nothing' do
+        command.lookup
+        expect(command).to have_received(:say_highlight)
+                             .with(I18n.t('commands.services.lookup.no_port_specified_msg'))
+        expect(command).not_to have_received(:run)
+      end
+    end
+
+    context 'when no port is given and lookup by configured ports is enabled' do
+      let(:lookup_by_configured_ports_enabled) { true }
+
+      it 'greps the listening ports for every configured port' do
+        command.lookup
+        expect(command).to have_received(:run)
+                             .with('sudo', "lsof -iTCP -sTCP:LISTEN -P -n | grep -E '\\b3000|8080\\b'", eval: true)
+      end
+    end
+
+    context 'when a port is given' do
+      let(:mock_options) { { port: } }
+
+      context 'with a service listening on it' do
+        let(:port) { '8080' }
+
+        it 'prints only the matching service' do
+          command.lookup
+          expect(command).to have_received(:ap)
+                               .with([{ command: 'python', pid: '5678', user: 'user', port: '127.0.0.1:8080' }])
+        end
+      end
+
+      context 'with nothing listening on it' do
+        let(:port) { '9999' }
+
+        it 'says no service was found' do
+          command.lookup
+          expect(command).to have_received(:say_info).with('No service found listening on 9999')
+          expect(command).not_to have_received(:ap)
+        end
+      end
+
+      # A port that is only a suffix of a listening port (80 vs 8080) must not match.
+      context 'with a port that only suffixes a listening port' do
+        let(:port) { '80' }
+
+        it 'does not match the longer port' do
+          command.lookup
+          expect(command).to have_received(:say_info).with('No service found listening on 80')
         end
       end
     end
