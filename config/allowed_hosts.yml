@@ -1,51 +1,55 @@
-# TODO: [LAR-331] refactor the structure of this file to support shared configurations across environments, e.g.:
-# shared: &shared
-#    hosts:
-#      - <%= ENV.fetch('HOSTNAME', 'accounts.larcity.ngrok.dev') %>
-#  production:
-#    <<: *shared
-#    hosts:
-#      - <%= ENV.fetch('HOSTNAME', 'cami-production.fly.dev') %>
-#      - larcity-production-app-98wcr.ondigitalocean.app
-#      - cami-production.onrender.com
-#      - accounts.larcity.hopto.org
-#      - accounts.madebylar.city
----
+# Hosts each environment answers to: ActionDispatch::HostAuthorization (config.hosts) and the
+# CORS origins in config/initializers/cors.rb.
+#
+# An environment allows its own `hosts` plus every host under `shared`. Read this file through
+# LarCity::AllowedHosts.for(env), not config_for(:allowed_hosts): config_for's `shared:` merge
+# replaces lists instead of joining them, so the shared hosts would be dropped.
+#
+# Only add a host to `shared` when EVERY environment, production included, should answer to it.
+# A host meant for some environments goes in each of those environments' lists.
+shared:
+  hosts: []
 development:
-  - accounts.larcity.ngrok.dev
-  - accounts.tunnel.larcity.dev
-  - accounts.larcity
+  hosts:
+    - accounts.larcity.ngrok.dev
+    - accounts.tunnel.larcity.dev
+    - accounts.larcity
 test:
-  - accounts.larcity.ngrok.test
-  - accounts.larcity.test
-  - www.example.com
+  hosts:
+    - accounts.larcity.ngrok.test
+    - accounts.larcity.test
+    - www.example.com
 beta:
-  - accounts.beta.larcity.tech
+  hosts:
+    - accounts.beta.larcity.tech
 lab:
-  - accounts.larcity.ngrok.dev
-  - accounts.lab.larcity.tech
-  - accounts.lab.larcity.hopto.org
+  hosts:
+    - accounts.larcity.ngrok.dev
+    - accounts.lab.larcity.tech
+    - accounts.lab.larcity.hopto.org
 staging:
-  - cami-staging-app-ghexn.ondigitalocean.app
-  - accounts.staging.lar.city
-  - accounts.staging.larcity.org
-  - accounts.staging.larcity.tech
-  - accounts.staging.larcity.business
-  - accounts.staging.larcity.hopto.org
-  - uches-m4-home-mini
-  - uches-m4-home-mini.tail83bfcb.ts.net
-  #- accounts.staging.madebylar.city
-  #- accounts.staging.larcity.com
+  hosts:
+    - cami-staging-app-ghexn.ondigitalocean.app
+    - accounts.staging.lar.city
+    - accounts.staging.larcity.org
+    - accounts.staging.larcity.tech
+    - accounts.staging.larcity.business
+    - accounts.staging.larcity.hopto.org
+    - uches-m4-home-mini
+    - uches-m4-home-mini.tail83bfcb.ts.net
+    #- accounts.staging.madebylar.city
+    #- accounts.staging.larcity.com
 production:
-  - <%= ENV.fetch('HOSTNAME', 'cami-production.fly.dev') %>
-  - larcity-production-app-98wcr.ondigitalocean.app
-  - cami-production.onrender.com
-  - accounts.larcity.hopto.org
-  - accounts.madebylar.city
-  - accounts.larcity.com
-  - accounts.larcity.tech
-  - accounts.lar.city
-  #- www.larcity.com
-  #- www.lar.city
-  #- larcity.com
-  #- lar.city
+  hosts:
+    - <%= ENV.fetch('HOSTNAME', 'cami-production.fly.dev') %>
+    - larcity-production-app-98wcr.ondigitalocean.app
+    - cami-production.onrender.com
+    - accounts.larcity.hopto.org
+    - accounts.madebylar.city
+    - accounts.larcity.com
+    - accounts.larcity.tech
+    - accounts.lar.city
+    #- www.larcity.com
+    #- www.lar.city
+    #- larcity.com
+    #- lar.city

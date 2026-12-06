@@ -104,7 +104,9 @@ module Cami
     diff.each { |path| config.eager_load_paths << path }
 
     # Configure allowed hosts. See doc https://guides.rubyonrails.org/configuring.html#actiondispatch-hostauthorization
-    config.hosts += config_for(:allowed_hosts)
+    # Not config_for(:allowed_hosts): its `shared:` merge would drop the shared hosts (see
+    # LarCity::AllowedHosts).
+    config.hosts += LarCity::AllowedHosts.for(Rails.env)
 
     # Doc for jbuilder: https://github.com/rails/jbuilder
     Jbuilder.key_format lambda { |key|

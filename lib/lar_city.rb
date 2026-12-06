@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'lar_city/cli/colors'
+require_relative 'lar_city/allowed_hosts'
 require_relative 'app_utils'
 require_relative 'log_utils'
 require_relative 'number_utils'
