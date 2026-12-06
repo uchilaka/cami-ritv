@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'shellwords'
 require 'lar_city/base_cmd_stack'
 require 'lar_city/cli/utils'
 
@@ -49,13 +50,18 @@ class RestoreDb < Thor::Group
 
   def restore_database_from_backup
     database_config = Rails.application.config_for(:database)[:primary]
-    username, port, host, password, database =
-      database_config.values_at(:username, :port, :host, :password, :database)
+    username, port, host, password =
+      database_config.values_at(:username, :port, :host, :password)
     cmd_parts = %w[pg_restore --jobs 8 --clean]
     cmd_parts << "--verbose" if verbose?
-    cmd_parts += %W[--username='#{username}' --host='#{host}' --port='#{port}' --dbname='#{restore_database}']
+    # Runnable#run joins these into one string and runs it through a shell, so every
+    # value from config is escaped: hand-written quotes break on a value that contains
+    # a quote, and let it inject commands.
+    cmd_parts += {
+      username:, host:, port:, dbname: restore_database,
+    }.map { |flag, value| "--#{flag}=#{Shellwords.escape(value.to_s)}" }
     cmd_parts << (password.blank? ? '--no-password' : '--password')
-    cmd_parts << restore_source_path
+    cmd_parts << Shellwords.escape(restore_source_path)
     run *cmd_parts
   end
 
