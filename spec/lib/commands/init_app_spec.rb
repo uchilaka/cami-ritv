@@ -46,9 +46,9 @@ RSpec.describe InitApp, type: :command_stack do
   end
 
   describe '#start_database_service' do
-    it 'runs docker-compose up' do
-      expect(instance).to receive(:run).with('docker-compose up', '--detach app-store')
+    it 'runs docker compose up' do
       instance.start_database_service
+      expect(instance).to have_received(:run).with('docker compose up', '--detach app-store')
     end
   end
 

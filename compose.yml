@@ -221,6 +221,8 @@ services:
     volumes:
       - server_local_data:/app/packages/twenty-server/.local-storage
     ports:
+      # Local dev sets CRM_SERVICE_PORT=16026 (.env); 16016 is the port the lab and
+      # beta hosts publish, used when nothing sets it.
       - "${CRM_SERVICE_PORT:-16016}:3000"
     labels: !override
       - "traefik.enable=true"
@@ -271,7 +273,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: curl --fail http://localhost:3000/healthz
+      test: ["CMD-SHELL", "curl --fail http://localhost:3000/healthz"]
       interval: 5s
       timeout: 5s
       retries: 20
