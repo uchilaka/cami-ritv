@@ -7,11 +7,8 @@ module API
         class EventsController < ApplicationController
           # before_action :set_event, only: %i[create]
           skip_before_action :authenticate_user!
-          # TODO: Implement a request verification strategy that's compatible with Rails'
-          #   CSRF protection and leverages verified_request? instead of skipping it entirely.
-          #
-          # CSRF protection is enabled by default. Custom request verification is integrated with `verified_request?`.
-          # before_action :validate_request_signature, only: %i[create]
+          # Request authenticity for #create is the X-Notion-Signature check, wired into
+          # CSRF protection through verified_request? below rather than by skipping it.
 
           # TODO: Validate event payload
           #   https://developers.notion.com/reference/webhooks#step-3-validating-event-payloads-recommended
@@ -91,18 +88,27 @@ module API
             webhook_verification_params[:verification_token]
           end
 
+          # Notion calls #create server to server, with no session and so no CSRF token:
+          # deferring to super there would reject every request whenever forgery
+          # protection is on. The signature over the raw body authenticates it instead.
+          # Other actions keep Rails' default check.
           def verified_request?
-            return false unless super
-            return true if request_verification_token.blank?
+            return super unless action_name == 'create'
+            # The one-time setup request delivers the token Notion would sign with, so
+            # it cannot be signed.
+            return true if request_verification_token.present?
 
-            result =
-              ::Notion::VerifyRequestWorkflow
-                .call(webhook:, signature_header: request_signature_header)
-            result.success?
+            ::Notion::VerifyRequestWorkflow
+              .call(webhook:, signature_header: request_signature_header, body: request.raw_post)
+              .success?
           end
 
-          def validate_request_signature
-            render json: { error: 'Invalid signature' }, status: :unauthorized unless verified_request?
+          # Answer a bad or missing signature with 401 rather than the default
+          # InvalidAuthenticityToken exception, which a webhook caller can't act on.
+          def handle_unverified_request
+            return super unless action_name == 'create'
+
+            head :unauthorized
           end
         end
       end
