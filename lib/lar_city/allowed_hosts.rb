@@ -1,0 +1,50 @@
+# frozen_string_literal: true
+
+require 'active_support/configuration_file'
+require 'active_support/core_ext/hash/keys'
+
+module LarCity
+  # Resolves the hosts an environment allows from config/allowed_hosts.yml: the `shared`
+  # hosts followed by the environment's own, de-duplicated.
+  #
+  # Why not `config_for(:allowed_hosts)`: Rails only merges a `shared:` section into a
+  # hash-shaped environment, and it does so with `deep_merge`, which REPLACES arrays
+  # instead of concatenating them. An environment's `hosts:` would silently discard the
+  # shared ones. So the file is parsed the same way `config_for` parses it (ERB, then
+  # YAML), and the lists are joined here.
+  #
+  # This runs from config/application.rb, before the app is configured, so it needs
+  # nothing beyond ActiveSupport (and no Rails.root).
+  module AllowedHosts
+    DEFAULT_PATH = File.expand_path('../../config/allowed_hosts.yml', __dir__)
+
+    class << self
+      # @param env [String, Symbol] the environment section to read, e.g. Rails.env
+      # @param path [String, Pathname] the YAML file
+      # @return [Array<String>] shared hosts first, then the environment's, without repeats
+      # @raise [KeyError] when the file has no section for env. Failing to boot beats
+      #   quietly allowing only the shared hosts.
+      # @raise [ArgumentError] when a section's `hosts` is not a list
+      def for(env, path: DEFAULT_PATH)
+        config = ActiveSupport::ConfigurationFile.parse(path.to_s).deep_stringify_keys
+        env = env.to_s
+        raise KeyError, "#{path} has no section for the #{env} environment" unless config.key?(env)
+
+        (hosts_in(config, 'shared') + hosts_in(config, env)).map(&:to_s).uniq
+      end
+
+      private
+
+      def hosts_in(config, section)
+        return [] unless config.key?(section)
+
+        entry = config[section]
+        hosts = entry.is_a?(Hash) ? entry['hosts'] : entry
+        return hosts if hosts.is_a?(Array) && entry.is_a?(Hash)
+
+        raise ArgumentError,
+              "#{section} in allowed_hosts.yml must be a map with a `hosts:` list, got #{entry.inspect}"
+      end
+    end
+  end
+end
