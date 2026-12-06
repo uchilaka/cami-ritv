@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 require 'terminal-table'
-require_relative 'base_cmd'
+require 'lar_city/base_cmd'
 
 module LarCity
   module CLI
-    class AccountsCmd < BaseCmd
+    class AccountsCmd < LarCity::BaseCmd
       attr_reader :accounts, :current_account, :primary_account
 
       namespace 'accounts'

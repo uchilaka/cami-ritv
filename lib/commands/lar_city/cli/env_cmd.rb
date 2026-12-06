@@ -4,7 +4,7 @@ require 'lar_city/cli/utils'
 
 module LarCity
   module CLI
-    class EnvCmd < BaseCmd
+    class EnvCmd < LarCity::BaseCmd
       namespace :env
 
       no_commands do

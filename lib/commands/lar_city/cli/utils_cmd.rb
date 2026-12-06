@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-require_relative 'base_cmd'
+require 'lar_city/base_cmd'
 
 module LarCity
   module CLI
-    class UtilsCmd < BaseCmd
+    class UtilsCmd < LarCity::BaseCmd
       namespace :utils
 
       desc 'setup_nginx_certs', 'Sync SSL certificates to Nginx certs directory'

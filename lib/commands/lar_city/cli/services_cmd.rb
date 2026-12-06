@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-require_relative 'base_cmd'
+require 'lar_city/base_cmd'
 require 'lar_city/cli/service_networks'
 
 module LarCity
   module CLI
-    class ServicesCmd < BaseCmd
+    class ServicesCmd < LarCity::BaseCmd
       namespace 'services'
 
       class_option :profile,

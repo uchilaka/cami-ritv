@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-require_relative 'base_cmd'
+require 'lar_city/base_cmd'
 
 module LarCity
   module CLI
-    class ProxyServer < BaseCmd
+    class ProxyServer < LarCity::BaseCmd
       def self.server_config_path
         File.join(nginx_config_path, 'servers')
       end

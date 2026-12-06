@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require_relative '../../commands/lar_city/cli/base_cmd'
+require 'lar_city/base_cmd'
 
 module Fixtures
-  class Users < LarCity::CLI::BaseCmd
+  class Users < LarCity::BaseCmd
     desc 'load', 'Load application users'
     def load
       say 'Loading users...', Color::YELLOW

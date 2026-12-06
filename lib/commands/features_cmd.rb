@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require 'lib/commands/lar_city/cli/base_cmd'
+require 'lar_city/base_cmd'
 
-class FeaturesCmd < LarCity::CLI::BaseCmd
+class FeaturesCmd < LarCity::BaseCmd
   namespace 'features'
 
   desc 'init', 'Initialize app features, reverse merging default states'

@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require_relative 'lar_city/cli/base_cmd'
+require 'lar_city/base_cmd'
 
-class DatabaseCmd < LarCity::CLI::BaseCmd
+class DatabaseCmd < LarCity::BaseCmd
   namespace :db
 
   def self.available_config_keys
