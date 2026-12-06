@@ -37,7 +37,7 @@ class InitApp < Thor::Group
   end
 
   def start_database_service
-    run 'docker-compose up', '--detach app-store'
+    run 'docker compose up', '--detach app-store'
   end
 
   def kick_stores
