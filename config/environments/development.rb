@@ -72,7 +72,7 @@ Rails.application.configure do
   # Configure logging for the app's mail service.
   config.action_mailer.logger = Rails.logger
   # IMPORTANT: This will affect whether letter_opener can open the email in the browser or not
-  # TODO: [LAR-333] Spec this config across development, staging and production
+  # spec/environment_configuration_spec.rb pins this value here and in staging/production.
   config.action_mailer.default_url_options = VirtualOfficeManager.initial_default_url_options
 
   # Print deprecation notices to the Rails logger.
