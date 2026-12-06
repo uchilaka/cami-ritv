@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 require 'fileutils'
-require_relative 'base_cmd'
+require 'lar_city/base_cmd'
 
 module LarCity
   module CLI
-    class DatakitCmd < BaseCmd
+    class DatakitCmd < LarCity::BaseCmd
       namespace 'datakit'
 
       # TODO: Add support for managing & processing target files in remote storage buckets (e.g. S3)

@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require_relative '../../commands/lar_city/cli/base_cmd'
+require 'lar_city/base_cmd'
 
 module Fixtures
-  class Invoices < LarCity::CLI::BaseCmd
+  class Invoices < LarCity::BaseCmd
     attr_accessor :enqueued_records, :processed_records, :skipped_records, :error_records
 
     desc 'load', 'Load invoice fixtures'
