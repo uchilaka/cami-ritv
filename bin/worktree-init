@@ -25,17 +25,30 @@
 #     2. install the key into the new gitdir
 #     3. check out, now that the filter can decrypt
 #
-# Usage:
-#   bin/worktree-init <name> [branch] [base-ref]
+# It then finishes the worktree, so it runs without manual steps:
 #
-#     name       directory created under ../<repo>-worktrees/
-#     branch     branch to create or check out (default: <name>)
-#     base-ref   ref to branch from (default: origin's default branch)
+#     5. mise trust and direnv allow at the worktree's path
+#     6. copy the gitignored env files and credential keys from the main checkout
+#     7. bundle install, yarn install, tailwindcss:build (skip with --no-install)
+#     8. self-check that the worktree's own env loaded
+#
+# Usage:
+#   bin/worktree-init [--no-install] <name> [branch] [base-ref]
+#
+#     name          directory created under ../<repo>-worktrees/
+#     branch        branch to create or check out (default: <name>). A branch
+#                   that already exists, locally or on origin, is checked out
+#                   at its own head rather than recreated from base-ref.
+#     base-ref      ref to branch a new branch from (default: origin's default
+#                   branch)
+#     --no-install  skip the three installs (and the `thor -T` check, which
+#                   needs them)
 #
 #   bin/worktree-init llm-wiki spike/llm-wiki
 #   bin/worktree-init LAR-412 LAR-412/add-widget origin/main
 #
-# Safe to re-run against a half-created worktree.
+# Idempotent: safe to re-run against a half-created worktree, and a re-run on a
+# finished one reports that there is nothing to do.
 
 set -o errexit
 set -o nounset
@@ -46,12 +59,37 @@ die() {
   exit 1
 }
 
-if [[ $# -lt 1 ]]; then
-  die "usage: bin/worktree-init <name> [branch] [base-ref]"
-fi
+USAGE="usage: bin/worktree-init [--no-install] <name> [branch] [base-ref]"
 
-WORKTREE_NAME="$1"
-BRANCH="${2:-$WORKTREE_NAME}"
+# Flags may sit anywhere among the positionals. No arrays: an empty array trips
+# `nounset` under macOS's /bin/bash 3.2.
+INSTALL=1
+WORKTREE_NAME=""
+BRANCH=""
+BASE_REF_ARG=""
+for arg in "$@"; do
+  case "$arg" in
+    --no-install) INSTALL=0 ;;
+    -h | --help) echo "$USAGE"; exit 0 ;;
+    -*) die "unknown option ${arg}. ${USAGE}" ;;
+    *)
+      if [[ -z "$WORKTREE_NAME" ]]; then WORKTREE_NAME="$arg"
+      elif [[ -z "$BRANCH" ]]; then BRANCH="$arg"
+      elif [[ -z "$BASE_REF_ARG" ]]; then BASE_REF_ARG="$arg"
+      else die "too many arguments. ${USAGE}"
+      fi ;;
+  esac
+done
+
+[[ -n "$WORKTREE_NAME" ]] || die "$USAGE"
+BRANCH="${BRANCH:-$WORKTREE_NAME}"
+
+# Counts the steps that changed something, so a re-run on a finished worktree
+# can say plainly that there was nothing to do.
+CHANGES=0
+changed() {
+  CHANGES=$((CHANGES + 1))
+}
 
 # Resolve the main checkout, even when invoked from inside another worktree.
 # Worktrees are peers, so the script's own directory is not a reliable anchor —
@@ -87,8 +125,8 @@ if [[ -n "$ADOPTED_PATH" && "$ADOPTED_PATH" != "$WORKTREE" ]]; then
   WORKTREE="$ADOPTED_PATH"
 fi
 
-if [[ $# -ge 3 ]]; then
-  BASE_REF="$3"
+if [[ -n "$BASE_REF_ARG" ]]; then
+  BASE_REF="$BASE_REF_ARG"
 elif BASE_REF="$(git -C "$REPO_ROOT" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)"; then
   : # origin's default branch
 else
@@ -117,12 +155,22 @@ if git -C "$REPO_ROOT" worktree list --porcelain | grep -qxF "worktree $WORKTREE
   echo "🛠️ Worktree already registered at ${WORKTREE}"
 else
   mkdir -p "$WORKTREE_PARENT"
-  echo "🛠️ Creating worktree ${WORKTREE} on ${BRANCH} (from ${BASE_REF})"
+  changed
+  # An existing branch is checked out at its own commits. Branching a fresh
+  # local branch from base-ref when the branch already lives on origin would
+  # silently drop that branch's work from the worktree.
   if git -C "$REPO_ROOT" show-ref --verify --quiet "refs/heads/${BRANCH}"; then
+    echo "🛠️ Creating worktree ${WORKTREE} on existing branch ${BRANCH}"
     git -C "$REPO_ROOT" worktree add --no-checkout "$WORKTREE" "$BRANCH"
   else
     git -C "$REPO_ROOT" fetch --quiet origin || true
-    git -C "$REPO_ROOT" worktree add --no-checkout -b "$BRANCH" "$WORKTREE" "$BASE_REF"
+    if git -C "$REPO_ROOT" show-ref --verify --quiet "refs/remotes/origin/${BRANCH}"; then
+      echo "🛠️ Creating worktree ${WORKTREE} tracking origin/${BRANCH}"
+      git -C "$REPO_ROOT" worktree add --no-checkout --track -b "$BRANCH" "$WORKTREE" "origin/${BRANCH}"
+    else
+      echo "🛠️ Creating worktree ${WORKTREE} on ${BRANCH} (from ${BASE_REF})"
+      git -C "$REPO_ROOT" worktree add --no-checkout -b "$BRANCH" "$WORKTREE" "$BASE_REF"
+    fi
   fi
 fi
 
@@ -136,6 +184,7 @@ else
   echo "🗝️ Installing git-crypt key into ${WORKTREE_GIT_DIR}/git-crypt/keys/"
   install -d -m 700 "${WORKTREE_GIT_DIR}/git-crypt/keys"
   install -m 600 "$GITCRYPT_KEY" "$KEY_DEST"
+  changed
 fi
 
 # 3. Check out — the smudge filter now has its key.
@@ -171,6 +220,7 @@ if [[ -n "$(git -C "$WORKTREE" ls-files -- '.env.*' | head -1)" ]]; then
     while IFS= read -r path; do
       git -C "$WORKTREE" checkout --force -- "$path" && echo "   re-smudged ${path}"
     done <<< "$ENCRYPTED_PATHS"
+    changed
   fi
 fi
 
@@ -188,16 +238,164 @@ else
   echo "WARNING: ⚠️ No .env.* file found to verify decryption against"
 fi
 
+# 5. Trust the toolchain config at THIS path. mise and direnv both trust by
+# path, so every new worktree starts untrusted, and an untrusted mise.toml
+# breaks PATH badly enough that coreutils stop resolving.
+command -v mise >/dev/null || die "mise is not installed (see docs/DEVELOPMENT.md)"
+command -v direnv >/dev/null || die "direnv is not installed (see docs/DEVELOPMENT.md)"
+
+MISE_TRUST="$(cd "$WORKTREE" && mise trust --show 2>/dev/null || true)"
+if [[ -z "$MISE_TRUST" ]] || grep -qv ': trusted$' <<< "$MISE_TRUST"; then
+  echo "🔐 mise trust"
+  (cd "$WORKTREE" && mise trust)
+  changed
+fi
+
+# `Found RC allowed 0` is direnv's "allowed"; 1 is "not allowed", 2 "denied".
+if ! (cd "$WORKTREE" && direnv status 2>/dev/null) | grep -qx 'Found RC allowed 0'; then
+  echo "🔐 direnv allow"
+  (cd "$WORKTREE" && direnv allow)
+  changed
+fi
+
+# 6. Copy the gitignored files a checkout cannot produce, only where absent, so
+# a re-run never clobbers a worktree's own edits. Production and staging
+# secrets are deliberately left behind: a feature worktree has no use for them,
+# and every copy is one more place they can leak from.
+#
+# A copied env file carries the main checkout's hardcoded PROJECT_ROOT (LAR-358),
+# which would quietly point the worktree at main. So any PROJECT_ROOT= line in a
+# file copied here is rewritten to the worktree. Files already in the worktree
+# are left alone; the self-check below catches a stale one.
+case "$WORKTREE" in
+  *[\"\$\`\\]*) die "worktree path ${WORKTREE} holds a character that cannot be written into an env file" ;;
+esac
+
+rewrite_project_root() {
+  local file="$1" tmp
+  grep -Eq '^[[:space:]]*(export[[:space:]]+)?PROJECT_ROOT=' "$file" || return 0
+  tmp="$(mktemp "${file}.XXXXXX")"
+  WT="$WORKTREE" awk '{
+    if (match($0, /^[[:space:]]*(export[[:space:]]+)?PROJECT_ROOT=/)) {
+      print substr($0, 1, RLENGTH) "\"" ENVIRON["WT"] "\""
+    } else {
+      print
+    }
+  }' "$file" > "$tmp"
+  chmod 600 "$tmp"
+  mv "$tmp" "$file"
+  echo "   PROJECT_ROOT rewritten to the worktree path"
+}
+
+copy_local() {
+  local src="$1" rel dest
+  [[ -f "$src" ]] || return 0
+  rel="${src#"$REPO_ROOT"/}"
+  case "$(basename "$rel")" in
+    *production* | *staging*) return 0 ;;
+  esac
+  dest="${WORKTREE}/${rel}"
+  [[ -e "$dest" ]] && return 0
+  mkdir -p "$(dirname "$dest")"
+  # Names only, never contents: these files hold secrets.
+  install -m 600 "$src" "$dest"
+  echo "📄 Copied ${rel}"
+  rewrite_project_root "$dest"
+  changed
+}
+
+# Unmatched globs stay literal and fail copy_local's -f test, so no nullglob.
+for src in "$REPO_ROOT/.env.local" "$REPO_ROOT/.env.tpl" "$REPO_ROOT"/.env.*.local \
+  "$REPO_ROOT"/config/credentials/*.key; do
+  copy_local "$src"
+done
+
+# 7. Installs. Each is skipped when already satisfied, so a re-run is cheap and
+# quiet. They run through `mise exec` so the worktree's own toolchain is used,
+# whatever shell this script was started from.
+in_worktree() {
+  (cd "$WORKTREE" && mise exec -- "$@")
+}
+
+if [[ "$INSTALL" == 1 ]]; then
+  if ! in_worktree bundle check >/dev/null 2>&1; then
+    echo "📦 bundle install"
+    in_worktree bundle install
+    changed
+  fi
+
+  # Yarn 4 has no `check`; its install state is newer than yarn.lock once an
+  # install has run against that lockfile.
+  YARN_STATE="${WORKTREE}/node_modules/.yarn-state.yml"
+  if [[ ! -f "$YARN_STATE" || "${WORKTREE}/yarn.lock" -nt "$YARN_STATE" ]]; then
+    echo "📦 yarn install"
+    in_worktree yarn install
+    changed
+  fi
+
+  if [[ ! -f "${WORKTREE}/app/assets/builds/tailwind.css" ]]; then
+    echo "🎨 bin/rails tailwindcss:build"
+    in_worktree bin/rails tailwindcss:build
+    changed
+  fi
+fi
+
+# 8. Self-check: prove the worktree loads its OWN env. Values are compared
+# inside the subshell and never printed, apart from PROJECT_ROOT, a path.
+#
+# The checked names are unset first: this script usually runs from a shell
+# that already loaded the main checkout's env, and an inherited value would
+# pass the check without the worktree's env files loading at all.
+worktree_env() {
+  env -u PROJECT_ROOT -u APP_DATABASE_USER direnv exec "$WORKTREE" "$@"
+}
+
 echo
-echo "✅ Worktree ready: ${WORKTREE} (${BRANCH})"
+echo "🔎 Self-check"
+CHECK_FAILED=0
+
+# shellcheck disable=SC2016 # expanded by the inner sh, after direnv loads
+ACTUAL_ROOT="$(worktree_env sh -c 'printf "PROJECT_ROOT=%s\n" "${PROJECT_ROOT:-}"' 2>/dev/null \
+  | sed -n 's/^PROJECT_ROOT=//p' | tail -1 || true)"
+if [[ "$ACTUAL_ROOT" == "$WORKTREE" ]]; then
+  echo "   ✅ PROJECT_ROOT is the worktree path"
+else
+  echo "   ❌ PROJECT_ROOT is ${ACTUAL_ROOT:-unset}, expected ${WORKTREE}."
+  echo "      An env file in the worktree still hardcodes it: fix its PROJECT_ROOT= line."
+  CHECK_FAILED=1
+fi
+
+# A sentinel that only the gitignored env files set (LAR-367): if it is
+# missing, the env layer did not load, whatever PROJECT_ROOT says.
+# shellcheck disable=SC2016 # expanded by the inner sh, after direnv loads
+if worktree_env sh -c 'test -n "${APP_DATABASE_USER:-}"' >/dev/null 2>&1; then
+  echo "   ✅ APP_DATABASE_USER is set"
+else
+  echo "   ❌ APP_DATABASE_USER is not set: the worktree's env files did not load"
+  CHECK_FAILED=1
+fi
+
+if [[ "$INSTALL" == 1 ]]; then
+  # Output is discarded rather than echoed, since a boot failure can dump
+  # config. Run the same command in the worktree to see the error.
+  if in_worktree bundle exec thor -T >/dev/null 2>&1; then
+    echo "   ✅ bundle exec thor -T runs"
+  else
+    echo "   ❌ bundle exec thor -T failed. Run it in ${WORKTREE} to see why;"
+    echo "      InvalidMessage or MissingKeys means a credential key is missing."
+    CHECK_FAILED=1
+  fi
+else
+  echo "   ⏭️ bundle exec thor -T skipped (--no-install)"
+fi
+
 echo
-echo "   Next, in the new worktree (see docs/DEVELOPMENT.md, 'Finishing a new"
-echo "   worktree') — mise and direnv both trust by PATH, so a new worktree is"
-echo "   untrusted and an untrusted config breaks PATH resolution:"
-echo
-echo "     cd ${WORKTREE}"
-echo "     mise trust && direnv allow"
-echo "     bundle install && yarn install"
-echo
-echo "   Then copy the gitignored .env.*.local files and the credential keys you"
-echo "   need, and verify with: bundle exec thor -T"
+if [[ "$CHECK_FAILED" == 1 ]]; then
+  die "self-check failed for ${WORKTREE}"
+fi
+
+if [[ "$CHANGES" == 0 ]]; then
+  echo "✅ Nothing to do: ${WORKTREE} (${BRANCH}) is already set up."
+else
+  echo "✅ Worktree ready: ${WORKTREE} (${BRANCH})"
+fi
