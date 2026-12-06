@@ -78,8 +78,14 @@ RSpec.describe AuthorizingWorkflow do
       expect(result.after_authorize).to be_nil
     end
 
-    it 'denies when the context carries no current_user' do
-      expect(workflow.call(record:)).to be_failure
+    it 'denies a missing current_user before asking the policy' do
+      permissive = Class.new(policy_class) { def update? = true }
+      open_workflow = build_workflow { authorize(context.record, :update?, policy_class: permissive) }
+
+      result = open_workflow.call(record:)
+
+      expect(result).to be_failure
+      expect(result.messages).to eq(['Not authenticated'])
     end
 
     it 'raises Interactor::Failure from .call! when the policy denies' do
@@ -98,6 +104,13 @@ RSpec.describe AuthorizingWorkflow do
     it 'resolves the scope for the context user' do
       expect(workflow.call(current_user: admin, records: [1, 2, 3]).records).to eq([1, 2, 3])
       expect(workflow.call(current_user: member, records: [1, 2, 3]).records).to eq([1])
+    end
+
+    it 'fails without resolving when the context carries no current_user' do
+      result = workflow.call(records: [1, 2, 3])
+
+      expect(result).to be_failure
+      expect(result.records).to eq([1, 2, 3])
     end
   end
 
@@ -118,6 +131,22 @@ RSpec.describe AuthorizingWorkflow do
       workflow.verify_authorized
 
       expect { workflow.call(current_user: admin) }.to raise_error(Pundit::AuthorizationNotPerformedError)
+    end
+
+    it 'raises when a denial was rescued inside #call' do
+      policy = policy_class
+      workflow = build_workflow do
+        begin
+          authorize(context.record, :update?, policy_class: policy)
+        rescue StandardError
+          nil
+        end
+        context.side_effect = true
+      end
+      workflow.verify_authorized
+
+      expect { workflow.call(current_user: member, record:) }
+        .to raise_error(Pundit::NotAuthorizedError, %r{denial was rescued})
     end
 
     it 'passes when authorize ran' do

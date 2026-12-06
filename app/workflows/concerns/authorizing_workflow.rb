@@ -25,9 +25,18 @@
 # other workflow reports errors, so callers keep checking result.success?.
 # `.call!` still raises (Interactor::Failure), as with any failed workflow.
 #
+# A context without a user is denied before any policy runs. Controllers sit
+# behind authenticate_user!, but workflows also start from jobs and the
+# console, and a policy written as `user&.admin? || record.public?` would
+# otherwise let an anonymous caller through.
+#
 # `verify_authorized` and `verify_policy_scoped` are the workflow equivalent
 # of Pundit's "ensuring policies and scopes are used":
 # https://github.com/varvet/pundit?tab=readme-ov-file#ensuring-policies-and-scopes-are-used
+# Like Pundit's after_action, they catch a developer forgetting the check; they
+# don't enforce anything. They run after #call's side effects, and Interactor
+# runs after hooks in reverse order of declaration. On an organizer they
+# always raise, because each child workflow tracks its own checks.
 module AuthorizingWorkflow
   def self.included(base)
     base.include Interactor unless base.ancestors.include?(Interactor)
@@ -37,9 +46,12 @@ module AuthorizingWorkflow
   module ClassMethods
     # Raise Pundit::AuthorizationNotPerformedError if the workflow finishes
     # without calling #authorize. Interactor skips after hooks once the
-    # context has failed, so a denied #authorize never trips this.
+    # context has failed, so this only runs when a denial was rescued inside
+    # #call (Interactor::Failure is a StandardError) - in that case it
+    # re-raises Pundit::NotAuthorizedError rather than letting it pass.
     def verify_authorized
       after do
+        raise Pundit::NotAuthorizedError, "denial was rescued in #{self.class}" if pundit_authorization_denied?
         raise Pundit::AuthorizationNotPerformedError, self.class unless pundit_policy_authorized?
       end
     end
@@ -63,13 +75,16 @@ module AuthorizingWorkflow
   # fails the context (halting #call) when not.
   def authorize(record, query, policy_class: nil)
     @pundit_policy_authorized = true
+    fail_unauthenticated! if pundit_user.nil?
     Pundit.authorize(pundit_user, record, query, policy_class:)
   rescue Pundit::NotAuthorizedError => e
+    @pundit_authorization_denied = true
     context.fail!(messages: [e.message], error: e)
   end
 
   def policy_scope(scope, policy_scope_class: nil)
     @pundit_policy_scoped = true
+    fail_unauthenticated! if pundit_user.nil?
     return policy_scope_class.new(pundit_user, scope).resolve if policy_scope_class
 
     Pundit.policy_scope!(pundit_user, scope)
@@ -81,5 +96,16 @@ module AuthorizingWorkflow
 
   def pundit_policy_scoped?
     @pundit_policy_scoped == true
+  end
+
+  def pundit_authorization_denied?
+    @pundit_authorization_denied == true
+  end
+
+  private
+
+  def fail_unauthenticated!
+    @pundit_authorization_denied = true
+    context.fail!(messages: ['Not authenticated'])
   end
 end
