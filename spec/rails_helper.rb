@@ -238,6 +238,9 @@ RSpec.configure do |config|
   config.append_after(:each) do
     DatabaseCleaner.clean
     # Clean up all test double state
+    # TODO [LAR-699] This runs before RSpec verifies mock expectations, so every
+    #   `expect(x).to receive(:y)` in the suite passes unverified. Use spies
+    #   (`have_received`) until it is removed.
     RSpec::Mocks.teardown
   end
 end
