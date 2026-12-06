@@ -5,10 +5,6 @@ module NavbarHelper
   include UsersHelper
   include Navigable
 
-  def navbar_version
-    '2.0'
-  end
-
   def current_path
     request.fullpath
   end
