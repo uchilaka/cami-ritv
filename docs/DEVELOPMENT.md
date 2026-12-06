@@ -122,7 +122,7 @@ Review the following setup notes for your respective IDE:
 brew bundle
 
 # To validate your blueprint, run the following command in your console from the project root:
-bin/thor devkit:check-blueprint
+bin/thor blueprint:check --platform render
 ```
 
 ## Managing application secrets

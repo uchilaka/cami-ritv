@@ -35,7 +35,6 @@ module LarCity
           raise NotImplementedError, not_implemented_error('blueprint:get')
         end
         require_doctl_cli!
-        # yaml_template = File.read(Rails.root.join('config', 'app.yaml.erb').to_s)
         yaml_template = <<~TEMPLATE
           <%= shared_header %>
           <%= yaml_content %>

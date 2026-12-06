@@ -22,7 +22,7 @@ Review and merge the outstanding Dependabot PRs.
 - **Tests:** Execute `bundle exec rspec` and `yarn test` to ensure no breaking changes from the dependency upgrades.
 
 ## 5. Validate Build & Infrastructure
-- Re-run `bin/thor devkit:check-blueprint` to validate `render.yaml`.
+- Re-run `bin/thor blueprint:check --platform render` to validate `render.yaml`.
 - Verify the local Docker containers build successfully (`docker compose build`).
 - Verify asset compilation succeeds (`bin/rails assets:precompile` / `yarn build`).
 
