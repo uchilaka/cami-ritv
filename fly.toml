@@ -16,13 +16,10 @@ release_command = "bundle exec rails db:migrate:primary data:migrate"
 
 [env]
 APP_CONFIG_CHECK_ENV_VARS = "yes"
-# This is temporary to turn off initialization via ./config/initializers/omniauth.rb
-# until we can get the omniauth initializer working in production for Devise - there's
-# a different implementation pattern we need:
-# https://github.com/zquestz/omniauth-google-oauth2#devise
-# For now, the omniauth initializer is currently set to only run in development
-# and test environments, but we want to be able to turn it on in production when
-# we get it working without having to redeploy the app.
+# Keeps Google sign-in off in production. The flag gates the OmniAuth block in
+# ./config/initializers/devise.rb, which follows the Devise pattern from
+# https://github.com/zquestz/omniauth-google-oauth2#devise. Turning it on there
+# also needs the Google client id/secret, or production boot fails on purpose.
 APP_CONFIG_OMNIAUTH_ENABLED = "no"
 HOSTNAME = "cami-production.fly.dev"
 LOG_LEVEL = "info"
