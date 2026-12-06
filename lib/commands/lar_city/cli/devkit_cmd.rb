@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'base_cmd'
+require_relative 'blueprint_cmd'
 require 'uri'
 
 module LarCity
@@ -322,16 +323,12 @@ module LarCity
 
       desc 'check-blueprint', I18n.t('commands.devkit.check_blueprint.short_desc')
       long_desc I18n.t('commands.devkit.check_blueprint.long_desc')
-      # @deprecated use `lx-cli blueprint:check` command instead
+      # @deprecated Use `lx-cli blueprint:check --platform render` instead.
+      #   Kept as a shim so existing scripts keep working (LAR-334). It was
+      #   always Render-only, so it pins the platform rather than taking
+      #   blueprint:check's DigitalOcean default.
       def check_blueprint
-        blueprint_config = Rails.root.join('render.yaml')
-        require_render_cli!
-
-        run(
-          'render blueprints validate',
-          "--workspace #{ENV.fetch('RENDER_WORKSPACE_ID')}",
-          blueprint_config
-        ) { |line| say_info line }
+        delegate_to_blueprint(:check, old: 'devkit:check-blueprint', platform: 'render')
       end
 
       define_platform_option self,
@@ -339,34 +336,9 @@ module LarCity
                              desc: 'The platform to get the blueprint for (currently only supported for DigitalOcean)'
       desc 'get-blueprint', I18n.t('commands.devkit.get_blueprint.short_desc')
       long_desc I18n.t('commands.devkit.get_blueprint.long_desc')
-      # @deprecated Use `lx-cli blueprint:get` command instead
+      # @deprecated Use `lx-cli blueprint:get` instead. Kept as a shim (LAR-334).
       def get_blueprint
-        unless options[:platform] == 'digitalocean'
-          raise NotImplementedError, <<~MSG
-            The get-blueprint command is currently only implemented for the DigitalOcean platform.
-          MSG
-        end
-        require_doctl_cli!
-        app_id = DigitalOcean::Utils.app_id!
-        access_token = DigitalOcean::Utils.access_token!
-        codegen_cmd = ['doctl apps spec get', app_id, "--access-token #{access_token}", '--format yaml']
-        codegen_cmd << '--verbose' if verbose?
-        yaml_content = run(*codegen_cmd, eval: true)
-        yaml_template = File.read(Rails.root.join('config', 'app.yaml.erb'))
-        yaml_output = ERB.new(yaml_template).result(binding)
-        output_file =
-          if Rails.env.production?
-            Rails.root.join('app.yaml')
-          else
-            Rails.root.join("app.#{detected_environment}.yaml")
-          end
-        status = pretend? ? 1 : File.write(output_file, yaml_output)
-        if status.positive?
-          say_success "Generated blueprint has been written to #{output_file}"
-        else
-          say_warning "Failed to write generated blueprint to #{output_file}"
-        end
-        say_debug yaml_output
+        delegate_to_blueprint(:get, old: 'devkit:get-blueprint', platform: options[:platform])
       end
 
       define_platform_option self,
@@ -390,6 +362,15 @@ module LarCity
           "--app #{app_id}"
         ) do |line|
           say_debug line
+        end
+      end
+
+      no_commands do
+        # Warn, then run the same-named command in the `blueprint:` namespace
+        # with this command's options (verbose, dry-run, env...) carried over.
+        def delegate_to_blueprint(command_name, old:, platform:)
+          say_warning I18n.t('commands.devkit.deprecated_msg', old:, new: "blueprint:#{command_name}")
+          BlueprintCmd.new([], options.to_h.merge('platform' => platform)).invoke(command_name)
         end
       end
 

@@ -162,4 +162,91 @@ RSpec.describe LarCity::CLI::DevkitCmd, type: :command do
       end
     end
   end
+
+  # LAR-334: the devkit blueprint commands are deprecated shims over the
+  # `blueprint:` namespace. These examples run the real BlueprintCmd code and
+  # stub only the shell-out (`run`), so they fail if the devkit command keeps
+  # its own implementation or delegates with the wrong platform.
+  describe 'deprecated blueprint commands' do
+    let(:shell_calls) { [] }
+
+    # Wrap .new on both command classes so every instance Thor builds (invoke
+    # instantiates a fresh one) records its shell-outs instead of running them.
+    # Stubbing per instance, not with any_instance, keeps Thor from registering
+    # the stub as a command. Devkit calls are tagged so the examples can assert
+    # the devkit command no longer shells out itself.
+    def record_shell_calls(klass, calls, tag: nil)
+      allow(klass).to receive(:new).and_wrap_original do |original, *args, **kwargs|
+        original.call(*args, **kwargs).tap do |instance|
+          allow(instance).to receive(:run) do |*cmd_args, **_run_opts|
+            calls << [tag, cmd_args.join(' ')].compact.join(': ')
+            true
+          end
+        end
+      end
+    end
+
+    # A Thor failure inside the delegated command calls `exit`, and RSpec does
+    # not rescue SystemExit: the run stops with no failure listed. Surface it as
+    # an ordinary error so the example fails with a reason.
+    def invoke_without_exit(command_name, opts)
+      command.invoke(command_name, [], **opts)
+    rescue SystemExit => e
+      raise "#{command_name} exited with status #{e.status}"
+    end
+
+    before do
+      record_shell_calls(described_class, shell_calls, tag: 'devkit')
+      record_shell_calls(LarCity::CLI::BlueprintCmd, shell_calls)
+    end
+
+    describe '#check_blueprint' do
+      subject(:run_command) { invoke_without_exit(:check_blueprint, command_opts) }
+
+      around do |example|
+        with_modified_env(RENDER_WORKSPACE_ID: 'tea-test-workspace') { example.run }
+      end
+
+      it 'warns that the command moved to blueprint:check' do
+        expect { run_command }.to output(%r{devkit:check-blueprint.*deprecated.*blueprint:check}m).to_stdout
+      end
+
+      it 'validates the Render blueprint through blueprint:check' do
+        expect { run_command }.to output.to_stdout
+        expect(shell_calls).to include(a_string_starting_with('render blueprints validate'))
+        expect(shell_calls).not_to include(a_string_starting_with('devkit:'))
+      end
+    end
+
+    describe '#get_blueprint' do
+      subject(:run_command) { invoke_without_exit(:get_blueprint, command_opts) }
+
+      context 'with an unsupported platform' do
+        let(:command_opts) { { platform: 'render' } }
+
+        it 'raises the blueprint:get not-implemented error' do
+          expect { run_command }.to raise_error(NotImplementedError, %r{blueprint:get}).and output.to_stdout
+        end
+      end
+
+      context 'with digitalocean and output options' do
+        let(:command_opts) { { platform: 'digitalocean', verbose: true, dry_run: true } }
+
+        before do
+          allow(DigitalOcean::Utils).to receive_messages(app_id!: 'app-123', access_token!: 'test-token')
+          allow(File).to receive(:write).and_call_original
+        end
+
+        it 'passes --verbose through to the doctl spec request' do
+          expect { run_command }.to output(%r{blueprint:get}).to_stdout
+          expect(shell_calls).to include(a_string_matching(%r{doctl apps spec get app-123 .*--verbose}))
+        end
+
+        it 'honours --dry-run by not writing the spec file' do
+          expect { run_command }.to output.to_stdout
+          expect(File).not_to have_received(:write).with(a_string_matching(%r{app\..*yaml\z}), anything)
+        end
+      end
+    end
+  end
 end
