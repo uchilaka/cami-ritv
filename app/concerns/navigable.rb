@@ -23,49 +23,49 @@ module Navigable
           # TODO: Cache this menu response for 1 hour
           [
             {
-              label: t('shared.navbar.home'),
+              label: t('globals.shared.navbar.home'),
               path: root_path,
               public: true,
               order: 0,
             },
             {
-              label: t('shared.navbar.dashboard'),
+              label: t('globals.shared.navbar.dashboard'),
               path: '/app/dashboard',
               order: 1,
             },
             {
-              label: t('shared.navbar.invoices'),
+              label: t('globals.shared.navbar.invoices'),
               path: '/invoices',
               order: 3,
             },
             {
-              label: t('shared.navbar.webhooks'),
+              label: t('globals.shared.navbar.webhooks'),
               path: '/webhooks',
               order: 5,
             },
             {
-              label: t('shared.navbar.demos'),
+              label: t('globals.shared.navbar.demos'),
               path: '#',
               submenu: demo_sub_menu,
               order: 4,
             },
             {
-              label: t('shared.navbar.accounts'),
+              label: t('globals.shared.navbar.accounts'),
               path: accounts_path,
               order: 2,
             },
             # {
-            #   label: t('shared.navbar.services'),
+            #   label: t('globals.shared.navbar.services'),
             #   path: services_path
             # },
             # TODO: Eventually take products off this list - intended navigation
             #   is to traverse via services to the component products
             # {
-            #   label: t('shared.navbar.products'),
+            #   label: t('globals.shared.navbar.products'),
             #   path: products_path
             # },
             {
-              label: t('shared.navbar.about'),
+              label: t('globals.shared.navbar.about'),
               path: '/about-us',
               feature: true,
               order: 0,
@@ -76,7 +76,7 @@ module Navigable
 
     def profile_menu
       @profile_menu ||= [
-        { label: t('shared.navbar.registration'), path: edit_user_registration_path },
+        { label: t('globals.shared.navbar.registration'), path: edit_user_registration_path },
       ].map { |item| build_menu_item(item) }
     end
 

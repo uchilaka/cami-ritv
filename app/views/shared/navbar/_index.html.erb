@@ -58,7 +58,7 @@
           <% if user_signed_in? %>
             <!-- TODO: Fix button full width styling & apply then apply hover:bg-gray-100 -->
             <div class="py-2">
-              <%= button_to t('shared.navbar.sign_out'), destroy_user_session_path,
+              <%= button_to t('globals.shared.navbar.sign_out'), destroy_user_session_path,
                             method: :delete,
                             class: "block px-4 py-2 text-sm text-red-400 hover:text-red-600" %>
             </div>
