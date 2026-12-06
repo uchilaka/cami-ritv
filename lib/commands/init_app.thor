@@ -41,8 +41,8 @@ class InitApp < Thor::Group
   end
 
   def kick_stores
-    # @FIXME [LAR-335] The primary database should be last until we can explicitly target it
-    #   for subsequent commands
+    # Order is free: steps after this one target their database explicitly (see
+    #   #apply_data_migrations, and the Flipper model's connects_to in config/initializers).
     %w[crm primary].each do |target|
       restore = target.to_s == 'crm' ? options[:restore_crm] : options[:restore_primary]
       kick_cmd =
@@ -63,6 +63,10 @@ class InitApp < Thor::Group
     end
 
     say_info 'Applying data migrations...'
+    # data:migrate runs on ActiveRecord::Base's current connection and has no per-database
+    # variant, so point Base at the primary database here rather than relying on which store
+    # #kick_stores happened to touch last.
+    ActiveRecord::Base.establish_connection(:primary)
     Rails::Command.invoke('data:migrate')
   end
 
