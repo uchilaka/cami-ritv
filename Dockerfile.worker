@@ -8,25 +8,7 @@ RUN apt-get update -qq && \
   pkg-config \
   libvips \
   libpq-dev \
-  zsh \
   && rm -rf /var/lib/apt/lists/*
-
-# Set zsh as the default shell with a minimal .zshrc (dev/debug ergonomics).
-# oh-my-zsh is layered on top in the `dev` stage.
-# TODO: [LAR-355] This belongs in the `dev` stage -- installing zsh and running chsh in the
-#   shared `base` stage leaks dev tooling into the runtime image (and chsh comes from
-#   `passwd`, which is not explicitly installed).
-ENV SHELL=/usr/bin/zsh
-RUN chsh -s /usr/bin/zsh root && \
-  printf '%s\n' \
-  'autoload -Uz compinit && compinit' \
-  'setopt AUTO_CD' \
-  'HISTFILE=~/.zsh_history' \
-  'HISTSIZE=10000' \
-  'SAVEHIST=10000' \
-  'setopt SHARE_HISTORY' \
-  "PROMPT='%n@%m %~ %# '" \
-  > /root/.zshrc
 
 FROM base AS src
 ENV WORKDIR="/opt/project/src"
@@ -89,20 +71,35 @@ RUN --mount="type=secret,id=${RAILS_ENV}.key,dst=${WORKDIR}/config/credentials/$
 CMD ["bundle", "exec", "rails", "solid_queue:start"]
 
 # ---------------------------------------------------------------------------
-# Dev/debug image: layers oh-my-zsh on top of the runtime image.
-# zsh itself is already installed and configured in the `base` stage.
+# Dev/debug image: layers zsh and oh-my-zsh on top of the runtime image.
 # Build with: docker build --target dev -f Dockerfile.worker .
 # ---------------------------------------------------------------------------
 FROM worker AS dev
 
-# Install oh-my-zsh and point .zshrc at it (git is available from the base ruby image)
-# TODO: [LAR-355] Pin this clone to a tag/commit SHA -- an unpinned clone makes the dev image
-#   non-reproducible. Lower risk now that `dev` is no longer the default build target.
-RUN git clone --depth=1 https://github.com/ohmyzsh/ohmyzsh.git /root/.oh-my-zsh && \
+# Install zsh and oh-my-zsh for interactive debugging. These live here, not in `base`,
+# so the runtime image carries neither the package nor a changed login shell. chsh is
+# deliberately not used: `docker compose run ... zsh` names the shell explicitly, and
+# chsh comes from `passwd`, which the ruby base image is not guaranteed to ship.
+#
+# oh-my-zsh publishes no release tags, so it is pinned to a commit SHA. Fetching by SHA
+# makes the dev image reproducible and means a tampered upstream branch cannot change
+# what gets installed. To upgrade, pick a newer commit from
+# https://github.com/ohmyzsh/ohmyzsh/commits/master and bump the default below.
+# Auto-update is disabled in .zshrc: the checkout has no remote, and updating would
+# defeat the pin anyway.
+ARG OH_MY_ZSH_SHA=2dee1cb94f5221de0bc13f4f3fa3680d58207f9e
+ENV SHELL=/usr/bin/zsh
+RUN apt-get update -qq && \
+  apt-get install -y --no-install-recommends zsh && \
+  rm -rf /var/lib/apt/lists/* && \
+  git init -q /root/.oh-my-zsh && \
+  git -C /root/.oh-my-zsh fetch -q --depth=1 https://github.com/ohmyzsh/ohmyzsh.git "$OH_MY_ZSH_SHA" && \
+  git -C /root/.oh-my-zsh checkout -q FETCH_HEAD && \
   printf '%s\n' \
   'export ZSH="$HOME/.oh-my-zsh"' \
   'ZSH_THEME="robbyrussell"' \
   'plugins=(git)' \
+  "zstyle ':omz:update' mode disabled" \
   'source $ZSH/oh-my-zsh.sh' \
   > /root/.zshrc
 
