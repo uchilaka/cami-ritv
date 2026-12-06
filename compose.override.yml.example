@@ -30,6 +30,11 @@ services:
     # Run the published image instead of building from Dockerfile.web. Both variables are
     # hard-required by .envrc and live in .env.local (see .env.local.example).
     image: ${CONTAINER_REGISTRY_HOST}/${CONTAINER_NAME_PREFIX}-web:latest
+    # Want zsh + oh-my-zsh for `mise run debug:web`? Only the Dockerfile `dev` stage has
+    # them. Drop the `image:` line above, uncomment this, and `docker compose build web`.
+    # (Same idea for `worker`.) Never set this in compose.yml: beta/lab deploy from it.
+    # build:
+    #   target: dev
     environment:
       # The app reaches Postgres through the app-store's "trust" auth (below), so the
       # password never needs to enter the container environment.
