@@ -181,6 +181,12 @@ en:
           program_missing_msg: >
             No executable pinentry program found at %{program}. Install it with `brew install pinentry-mac`,
             or pass its path with --program.
+          program_not_absolute_msg: "--program must be an absolute path, got: %{program}"
+          program_line_break_msg: --program must not contain a line break.
+          conf_is_directory_msg: "%{conf_path} is a directory - it should be a file. Remove it and re-try the command."
+          shared_gnupg_home_msg: >
+            %{gnupg_home} can be read by other users, and gpg will warn about it.
+            Restrict it with: chmod 700 %{gnupg_home}
           already_configured_msg: "%{conf_path} is already configured to use %{program}."
           conflict_msg: >
             %{conf_path} already sets pinentry-program to %{configured}. Re-run with --force to replace it.

@@ -118,6 +118,79 @@ RSpec.describe LarCity::CLI::PinentryCmd do
       end
     end
 
+    context 'when --program is a directory' do
+      let(:options) { { gnupg_home:, program: tmp_dir } }
+
+      it 'refuses and writes nothing' do
+        expect { command.setup }.to raise_error(Thor::Error, %r{brew install pinentry-mac})
+        expect(File.exist?(conf_path)).to be(false)
+      end
+    end
+
+    context 'when --program is a relative path' do
+      let(:options) { { gnupg_home:, program: 'pinentry-mac' } }
+
+      it 'refuses, since a relative path would resolve differently for gpg-agent' do
+        expect { command.setup }.to raise_error(Thor::Error, %r{absolute path})
+        expect(File.exist?(conf_path)).to be(false)
+      end
+    end
+
+    # A newline in the value would let a second gpg-agent directive into the file.
+    context 'when --program contains a newline' do
+      let(:program) do
+        File.join(tmp_dir, "pinentry\nscdaemon-program x").tap do |path|
+          File.write(path, "#!/bin/sh\n")
+          File.chmod(0o755, path)
+        end
+      end
+
+      it 'refuses and writes nothing' do
+        expect { command.setup }.to raise_error(Thor::Error, %r{line break})
+        expect(File.exist?(conf_path)).to be(false)
+      end
+    end
+
+    context 'when gpg-agent.conf is a directory' do
+      before { FileUtils.mkdir_p(conf_path) }
+
+      it 'raises a Thor::Error instead of a stack trace' do
+        expect { command.setup }.to raise_error(Thor::Error, %r{is a directory})
+      end
+    end
+
+    context 'when the gnupg home already exists and is readable by others' do
+      before do
+        FileUtils.mkdir_p(gnupg_home)
+        File.chmod(0o755, gnupg_home)
+        command.setup
+      end
+
+      it 'warns about the permissions' do
+        expect(command).to have_received(:say_warning).with(%r{chmod 700})
+      end
+
+      it 'leaves the directory mode for the user to change' do
+        expect(File.stat(gnupg_home).mode & 0o777).to eq(0o755)
+      end
+    end
+
+    context 'when gpg-agent.conf is a symlink' do
+      let(:target) { File.join(tmp_dir, 'dotfiles-gpg-agent.conf') }
+
+      before do
+        File.write(target, "default-cache-ttl 600\n")
+        FileUtils.mkdir_p(gnupg_home)
+        File.symlink(target, conf_path)
+        command.setup
+      end
+
+      it 'keeps the symlink and updates its target' do
+        expect(File.symlink?(conf_path)).to be(true)
+        expect(File.read(target)).to eq("default-cache-ttl 600\npinentry-program #{program}\n")
+      end
+    end
+
     context 'when not on macOS' do
       before { allow(command).to receive(:mac?).and_return(false) }
 
