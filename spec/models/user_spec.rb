@@ -111,6 +111,26 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe '#discard!' do
+    subject { Fabricate(:user, email:, confirmed_at: Time.current) }
+
+    let!(:other_user) { Fabricate(:user, confirmed_at: Time.current) }
+
+    before do
+      [subject, subject, other_user].each do |user|
+        user.allowlisted_jwts.create!(jti: SecureRandom.uuid, aud: nil, exp: 1.day.from_now)
+      end
+    end
+
+    # Without this, a token issued before the discard would work again after an undiscard.
+    it "revokes only the user's allowlisted JWTs" do
+      expect { subject.discard! }.to change(AllowlistedJwt, :count).by(-2)
+
+      expect(subject.allowlisted_jwts.reload).to be_empty
+      expect(other_user.allowlisted_jwts.reload.size).to eq(1)
+    end
+  end
+
   describe '#inactive_message' do
     subject { Fabricate(:user, email:, confirmed_at: Time.current) }
 
