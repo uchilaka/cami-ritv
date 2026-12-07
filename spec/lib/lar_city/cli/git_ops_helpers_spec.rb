@@ -162,6 +162,7 @@ RSpec.describe LarCity::CLI::GitOpsHelpers do
           git.call('commit', '--allow-empty', '-m', 'work', chdir: local)
           @git = git
           @local = local
+          @remote = remote
           Dir.chdir(local) { example.run }
         end
       end
@@ -170,6 +171,17 @@ RSpec.describe LarCity::CLI::GitOpsHelpers do
         before { @git.call('push', 'origin', 'feature/x', chdir: @local) }
 
         it { expect(dummy_instance.branch_in_sync_with_remote?('feature/x')).to be(true) }
+      end
+
+      context 'when the remote branch was deleted but the local tracking ref is stale' do
+        # e.g. the PR was closed and its branch deleted on GitHub, and nobody
+        # ran `git fetch --prune`: origin/feature/x still matches the local tip.
+        before do
+          @git.call('push', 'origin', 'feature/x', chdir: @local)
+          @git.call('branch', '-D', 'feature/x', chdir: @remote)
+        end
+
+        it { expect(dummy_instance.branch_in_sync_with_remote?('feature/x')).to be(false) }
       end
 
       context 'when the branch has commits that were never pushed' do

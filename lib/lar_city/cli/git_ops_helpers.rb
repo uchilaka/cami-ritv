@@ -36,19 +36,22 @@ module LarCity
           @current_branch ||= `git rev-parse --abbrev-ref HEAD`.strip
         end
 
-        # True only when the local branch and origin/<branch> point at the same
-        # commit. A branch that is ahead (unpushed work), behind, or has no
-        # remote sibling at all is not in sync, so deleting it could lose work.
+        # True only when the local branch and the branch of the same name on
+        # origin point at the same commit. A branch that is ahead (unpushed
+        # work), behind, or has no remote sibling at all is not in sync, so
+        # deleting it could lose work.
         #
-        # Compares the remote-tracking ref as last fetched; it does not fetch.
-        # A stale ref can only make the SHAs differ, which errs on the side of
-        # keeping the branch. git runs in argv form so the branch name is never
+        # Asks origin directly (ls-remote) rather than reading the local
+        # origin/<branch> tracking ref: that ref survives the branch being
+        # deleted on GitHub until someone runs `fetch --prune`, and would then
+        # wrongly match. If origin can't be reached, the answer is false, which
+        # keeps the branch. git runs in argv form so the branch name is never
         # parsed by a shell.
         def branch_in_sync_with_remote?(branch)
           local_sha = resolve_ref("refs/heads/#{branch}")
           return false if local_sha.nil?
 
-          local_sha == resolve_ref("refs/remotes/origin/#{branch}")
+          local_sha == remote_sha("refs/heads/#{branch}")
         end
 
         def branches
@@ -68,6 +71,18 @@ module LarCity
         def resolve_ref(ref)
           output, status = Open3.capture2('git', 'rev-parse', '--verify', '--quiet', ref, err: File::NULL)
           status.success? ? output.strip.presence : nil
+        rescue SystemCallError
+          nil
+        end
+
+        # The commit SHA origin reports for a ref, or nil when origin has no
+        # such ref or can't be reached. ls-remote prints "<sha>\t<ref>" per
+        # match; --exit-code makes "no match" a failure.
+        def remote_sha(ref)
+          output, status = Open3.capture2('git', 'ls-remote', '--exit-code', 'origin', ref, err: File::NULL)
+          return nil unless status.success?
+
+          output.lines.map(&:split).find { |_sha, name| name == ref }&.first
         rescue SystemCallError
           nil
         end

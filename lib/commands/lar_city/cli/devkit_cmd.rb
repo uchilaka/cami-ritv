@@ -442,7 +442,7 @@ module LarCity
             return
           end
 
-          if run("git branch --delete #{selected_branch}", inline: true)
+          if run("git branch --delete #{branch}", inline: true)
             say "Branch #{branch} deleted.", :green
             @selected_branch = nil
             @branches = nil
