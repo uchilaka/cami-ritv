@@ -195,5 +195,12 @@ RSpec.describe Notion::Vendors::DownloadWorkflow, type: :workflow do
       result
       expect(client).not_to have_received(:get_entity)
     end
+
+    # The id is unverified webhook input of any length, so it stays out of the log.
+    it 'leaves the invalid id out of the error log' do
+      allow(Rails.logger).to receive(:error)
+      result
+      expect(Rails.logger).not_to have_received(:error).with(a_string_including(remote_record_id), any_args)
+    end
   end
 end

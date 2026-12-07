@@ -102,10 +102,17 @@ module Notion
       def handle_failure(error)
         source_event.fail! if source_event&.may_fail?
         Rails.logger.error(
-          I18n.t('workflows.notion.vendors.download_workflow.errors.log', page_id:, error: error.message),
+          I18n.t('workflows.notion.vendors.download_workflow.errors.log',
+                 page_id: loggable_page_id, error: error.message),
           error:, source_event_id: source_event&.id
         )
         context.fail!(message: error.message, error:)
+      end
+
+      # Only a well-formed id goes in the log line; anything else is unverified
+      # webhook input of any length (see fetch_page).
+      def loggable_page_id
+        NOTION_ID_FORMAT.match?(page_id.to_s) ? page_id : '(invalid id)'
       end
     end
   end
