@@ -67,6 +67,7 @@
             <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
               <%= link_to "View",
                           webhook_record_url(@webhook, record.remote_system_id),
+                          data: { turbo_frame: "webhook-record-modal" },
                           class: "text-indigo-600 hover:text-indigo-900" %>
             </td>
           </tr>
@@ -83,4 +84,7 @@
   </div>
 
   <%= render "webhooks/notion/records/pagination" %>
+
+  <!-- A deal's "View" link loads webhooks/records/show_modal into this frame -->
+  <%= turbo_frame_tag "webhook-record-modal" %>
 </div>

@@ -32,11 +32,16 @@ module Webhooks
         flash[:alert] = "Failed to process record: #{result.error}"
         redirect_to action: :index and return
       else
-        flash[:success] = "Successfully fetched #{webhook.slug.humanize} record"
+        # .now because this action renders rather than redirects: a plain flash
+        # would resurface on whichever page loads next.
+        flash.now[:success] = "Successfully fetched #{webhook.slug.humanize} record"
       end
 
       # TODO: Implement webhook name to display here
       @record = result.record
+      # "View" links on the records index load into a turbo-frame, so answer
+      # them with the modal. The same URL opened directly still gets the page.
+      render 'webhooks/records/show_modal' and return if turbo_frame_request?
       # view_path =
       #   if view_exists?(record_view_by_action)
       #     record_view_by_action
