@@ -33,4 +33,32 @@ RSpec.describe 'invoices/show', type: :view do
     expect(rendered).to match(/9.99/)
     expect(rendered).to match(/7.99/)
   end
+
+  describe 'JSON metadata blocks' do
+    let(:metadata) { { 'accounts' => [{ 'email' => 'billing@example.com' }], 'note' => '<b>hi</b>' } }
+
+    before do
+      invoice.update!(metadata:)
+      render
+    end
+
+    it 'wraps each block in a data-json-viewer container with a textarea fallback' do
+      assert_select '[data-json-viewer]', count: 3
+      %w[invoice-accounts invoice-payments invoice-metadata].each do |id|
+        assert_select "[data-json-viewer] textarea##{id}[readonly]", count: 1
+      end
+    end
+
+    it 'carries the payload as parseable JSON in the attribute' do
+      payloads = Nokogiri::HTML(rendered).css('[data-json-viewer]').to_h do |node|
+        [node['data-json-viewer-label'], JSON.parse(node['data-json-viewer'])]
+      end
+      expect(payloads['Metadata']).to eq(invoice.reload.metadata)
+      expect(payloads['Accounts']).to eq(metadata['accounts'])
+    end
+
+    it 'escapes markup in the payload attribute' do
+      expect(rendered).not_to include('<b>hi</b>')
+    end
+  end
 end

@@ -1,3 +1,6 @@
+<% content_for(:typescript_includes) do %>
+  <%= vite_javascript_tag "invoice_json_viewer.tsx" %>
+<% end %>
 <div class="mx-auto md:w-2/3 w-full flex dark:text-white">
   <div class="mx-auto">
     <% content_for :invoice_notice do %>

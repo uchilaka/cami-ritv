@@ -59,20 +59,20 @@
   <div class="my-5" data-accordion="collapse">
     <!-- Accordion: Accounts -->
     <%= render('shared/accordion-item', id: 'accordion--accounts', title: "Accounts", top: true) do %>
-      <%= render('shared/readonly-textarea', id: 'invoice-accounts', label: 'Accounts',
-                 value: JSON.pretty_generate(invoice.metadata['accounts'])) %>
+      <%= render('shared/json-viewer', id: 'invoice-accounts', label: 'Accounts',
+                 value: invoice.metadata['accounts']) %>
     <% end %>
 
     <!-- Accordion: Payments -->
     <%= render('shared/accordion-item', id: 'accordion--payments', title: "Payments") do %>
-      <%= render('shared/readonly-textarea', id: 'invoice-payments', label: 'Payments',
-                 value: JSON.pretty_generate(invoice.payments)) %>
+      <%= render('shared/json-viewer', id: 'invoice-payments', label: 'Payments',
+                 value: invoice.payments) %>
     <% end %>
 
     <!-- Accordion: Metadata -->
     <%= render('shared/accordion-item', id: 'accordion--metadata', title: "Metadata", bottom: true) do %>
-      <%= render('shared/readonly-textarea', id: 'invoice-metadata', label: 'Metadata',
-                 rows: 40, value: JSON.pretty_generate(invoice.metadata)) %>
+      <%= render('shared/json-viewer', id: 'invoice-metadata', label: 'Metadata',
+                 rows: 40, value: invoice.metadata) %>
     <% end %>
   </div>
 </div>
