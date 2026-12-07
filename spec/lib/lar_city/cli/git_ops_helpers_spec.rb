@@ -41,7 +41,7 @@ RSpec.describe LarCity::CLI::GitOpsHelpers do
 
         # We need to expose the protected methods for testing
         no_commands do
-          public :require_gh_cli!, :current_branch, :branches
+          public :require_gh_cli!, :current_branch, :branches, :branch_in_sync_with_remote?
         end
       end
     end
@@ -139,6 +139,64 @@ RSpec.describe LarCity::CLI::GitOpsHelpers do
           dummy_instance.branches
           dummy_instance.branches
         end
+      end
+    end
+    describe '#branch_in_sync_with_remote?' do
+      # Uses real repositories rather than stubbing git, because the comparison
+      # itself (local tip vs. origin/<branch>) is the behavior under test.
+      around do |example|
+        Dir.mktmpdir do |dir|
+          git = lambda do |*args, chdir:|
+            system('git', *args, chdir:, out: File::NULL, err: File::NULL) ||
+              raise("git #{args.join(' ')} failed")
+          end
+          remote = File.join(dir, 'remote.git')
+          local = File.join(dir, 'local')
+          git.call('init', '--bare', '--initial-branch=main', remote, chdir: dir)
+          git.call('clone', remote, local, chdir: dir)
+          git.call('config', 'user.email', 'spec@example.com', chdir: local)
+          git.call('config', 'user.name', 'Spec', chdir: local)
+          git.call('commit', '--allow-empty', '-m', 'init', chdir: local)
+          git.call('push', 'origin', 'HEAD:main', chdir: local)
+          git.call('checkout', '-b', 'feature/x', chdir: local)
+          git.call('commit', '--allow-empty', '-m', 'work', chdir: local)
+          @git = git
+          @local = local
+          Dir.chdir(local) { example.run }
+        end
+      end
+
+      context 'when the branch matches its origin sibling' do
+        before { @git.call('push', 'origin', 'feature/x', chdir: @local) }
+
+        it { expect(dummy_instance.branch_in_sync_with_remote?('feature/x')).to be(true) }
+      end
+
+      context 'when the branch has commits that were never pushed' do
+        before do
+          @git.call('push', 'origin', 'feature/x', chdir: @local)
+          @git.call('commit', '--allow-empty', '-m', 'unpushed', chdir: @local)
+        end
+
+        it { expect(dummy_instance.branch_in_sync_with_remote?('feature/x')).to be(false) }
+      end
+
+      context 'when the branch is behind its origin sibling' do
+        before do
+          @git.call('commit', '--allow-empty', '-m', 'ahead on remote', chdir: @local)
+          @git.call('push', 'origin', 'feature/x', chdir: @local)
+          @git.call('reset', '--hard', 'HEAD~1', chdir: @local)
+        end
+
+        it { expect(dummy_instance.branch_in_sync_with_remote?('feature/x')).to be(false) }
+      end
+
+      context 'when the branch was never pushed' do
+        it { expect(dummy_instance.branch_in_sync_with_remote?('feature/x')).to be(false) }
+      end
+
+      context 'when the branch does not exist locally' do
+        it { expect(dummy_instance.branch_in_sync_with_remote?('no-such-branch')).to be(false) }
       end
     end
   end
