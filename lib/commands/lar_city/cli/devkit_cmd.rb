@@ -504,6 +504,16 @@ module LarCity
         end
 
         def prompt_to_delete_branch(branch)
+          # LAR-190: "no PR" doesn't mean "nothing to lose". Only offer the
+          # delete when the branch matches origin/<branch>, so unpushed
+          # commits can't be thrown away from this prompt.
+          unless branch_in_sync_with_remote?(branch)
+            say "Not offering to delete #{branch}: it isn't in sync with origin/#{branch} " \
+                '(it has unpushed commits, is behind, or was never pushed).', :yellow
+            puts
+            return
+          end
+
           input = ask("⚠️ Delete the #{branch} branch (ONLY CONTINUE IF YOU'RE SURE)? (y/n)").chomp
 
           if input.casecmp('n').zero?

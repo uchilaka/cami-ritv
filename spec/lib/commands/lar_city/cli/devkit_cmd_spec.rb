@@ -31,6 +31,37 @@ RSpec.describe LarCity::CLI::DevkitCmd, type: :command do
     end
   end
 
+  describe '#prompt_to_delete_branch' do
+    subject(:prompt) { command.prompt_to_delete_branch('feature/x') }
+
+    before do
+      allow(command).to receive(:selected_branch).and_return('feature/x')
+      allow(command).to receive(:branch_in_sync_with_remote?).with('feature/x').and_return(in_sync)
+      allow(command).to receive_messages(ask: 'y', say: nil, puts: nil, run: true)
+    end
+
+    context 'when the branch is in sync with its origin sibling' do
+      let(:in_sync) { true }
+
+      it 'offers the delete and deletes on yes' do
+        prompt
+        expect(command).to have_received(:ask).with(%r{Delete the feature/x branch})
+        expect(command).to have_received(:run).with('git branch --delete feature/x', inline: true)
+      end
+    end
+
+    context 'when the branch is not in sync with its origin sibling' do
+      let(:in_sync) { false }
+
+      it 'does not offer the delete, and says why' do
+        prompt
+        expect(command).not_to have_received(:ask)
+        expect(command).not_to have_received(:run)
+        expect(command).to have_received(:say).with(%r{isn't in sync with origin/feature/x}, :yellow)
+      end
+    end
+  end
+
   describe '#setup_webhooks' do
     subject(:run_command) { command.invoke(:setup_webhooks, [], **command_opts) }
 
