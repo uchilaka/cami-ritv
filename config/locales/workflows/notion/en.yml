@@ -14,6 +14,12 @@ en:
         completed:
           message: "Notion %{event_type} workflow %{status}"
           log: Notion %{event_type} workflow %{status} for event %{id} from "%{workspace}"
+      vendors:
+        download_workflow:
+          errors:
+            log: "Vendor upsert from Notion page %{page_id} failed: %{error}"
+          completed:
+            log: "Vendor upsert from Notion page %{page_id} succeeded"
       hangle_page_workflow:
         errors:
           generic: "An error occurred while processing the Notion page workflow"
