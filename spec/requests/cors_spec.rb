@@ -30,6 +30,7 @@ RSpec.describe 'CORS origins', type: :request do
     end
   end
 
+  # TODO(LAR-705): cover the localhost:$PORT and 127.0.0.1:$PORT string origins.
   it_behaves_like 'an allowed origin', 'https://accounts.larcity.test'
   it_behaves_like 'an allowed origin', 'http://accounts.larcity.test:3000'
   it_behaves_like 'an allowed origin', 'https://accounts.larcity.ngrok.test'
