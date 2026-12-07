@@ -1,8 +1,9 @@
 import { createElement } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, Root } from 'react-dom/client';
 import JsonTree, { JsonValue } from '@/components/JsonTree';
 
 const MOUNTED = 'jsonViewerMounted';
+const roots = new Map<HTMLElement, Root>();
 
 /**
  * Upgrades every `[data-json-viewer]` container rendered by
@@ -35,7 +36,9 @@ export const mountJsonViewers = (root: ParentNode = document): number => {
 
       container.dataset[MOUNTED] = 'true';
       container.replaceChildren();
-      createRoot(container).render(
+      const root = createRoot(container);
+      roots.set(container, root);
+      root.render(
         createElement(JsonTree, {
           data,
           label: container.dataset.jsonViewerLabel,
@@ -46,7 +49,21 @@ export const mountJsonViewers = (root: ParentNode = document): number => {
   return mounted;
 };
 
+/**
+ * Tears down every tree this module mounted and clears the mounted flag.
+ * Turbo snapshots the DOM for its back/forward cache; a snapshot taken with a
+ * live tree would restore dead markup that the next scan skips as mounted.
+ */
+export const unmountJsonViewers = (): void => {
+  roots.forEach((root, container) => {
+    root.unmount();
+    delete container.dataset[MOUNTED];
+  });
+  roots.clear();
+};
+
 mountJsonViewers();
 // A module script runs once per document, but Turbo Drive swaps the body
 // without reloading it, so re-scan after each visit.
 document.addEventListener('turbo:load', () => mountJsonViewers());
+document.addEventListener('turbo:before-cache', unmountJsonViewers);
