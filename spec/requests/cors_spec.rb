@@ -32,6 +32,7 @@ RSpec.describe 'CORS origins', type: :request do
 
   it_behaves_like 'an allowed origin', 'https://accounts.larcity.test'
   it_behaves_like 'an allowed origin', 'http://accounts.larcity.test:3000'
+  it_behaves_like 'an allowed origin', 'https://accounts.larcity.ngrok.test'
 
   # A lookalike domain that only starts with an allowed host.
   it_behaves_like 'a rejected origin', 'https://accounts.larcity.test.attacker.tld'
@@ -39,4 +40,6 @@ RSpec.describe 'CORS origins', type: :request do
   it_behaves_like 'a rejected origin', 'https://accountsXlarcity.test'
   # A port must be digits only, so this can't smuggle a host in after the colon.
   it_behaves_like 'a rejected origin', 'https://accounts.larcity.test:evil.tld'
+  # The separate lar.city pattern is anchored too.
+  it_behaves_like 'a rejected origin', 'https://accounts.lar.city.attacker.tld'
 end
