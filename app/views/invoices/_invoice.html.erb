@@ -1,15 +1,14 @@
 <div id="<%= dom_id invoice %>">
-  <section class="flex justify-between items-center mb-6">
-    <!-- Invoice Number -->
-    <h1 class="font-bold text-4xl">Invoice #<%= invoice.invoice_number %></h1>
+  <%# The show modal puts the title in its own header, so it passes show_title: false. %>
+  <% if local_assigns.fetch(:show_title, true) %>
+    <section class="flex justify-between items-center mb-6">
+      <!-- Invoice Number -->
+      <h1 class="font-bold text-4xl">Invoice #<%= invoice.invoice_number %></h1>
 
-    <!-- Invoice Status Badge -->
-    <span id="invoice-status" class="<%= compose_class_names("me-2 px-2.5 py-0.5 rounded-sm text-2xl", {
-      "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300": invoice.paid?,
-      "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300": invoice.sent? && !invoice.past_due?,
-      "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300": invoice.past_due?
-    }) %>"><%= invoice.status.to_s.upcase %></span>
-  </section>
+      <!-- Invoice Status Badge -->
+      <%= render "invoices/status_badge", invoice: %>
+    </section>
+  <% end %>
 
   <%= yield :invoice_notice %>
 

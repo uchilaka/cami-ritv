@@ -1,0 +1,6 @@
+<% size_class ||= "text-2xl" %>
+<span id="invoice-status" class="<%= compose_class_names("me-2 px-2.5 py-0.5 rounded-sm #{size_class}", {
+  "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300": invoice.paid?,
+  "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300": invoice.sent? && !invoice.past_due?,
+  "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300": invoice.past_due?
+}) %>"><%= invoice.status.to_s.upcase %></span>
