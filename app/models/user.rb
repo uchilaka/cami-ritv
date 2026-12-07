@@ -127,6 +127,21 @@ class User < ApplicationRecord
     assign_default_role unless has_role?(:user)
   end
 
+  # A discarded user can't sign in, and loses an existing session on their next request:
+  # Devise's Activatable hook re-checks this whenever Warden sets or restores the user,
+  # whichever strategy authenticated them (password, magic link, OmniAuth, JWT).
+  # `super` keeps the confirmable and lockable checks.
+  # Guide: https://github.com/jhawthorn/discard#working-with-devise
+  def active_for_authentication?
+    super && !discarded?
+  end
+
+  # Looked up as devise.failure.discarded. Defers to Devise otherwise, so locked and
+  # unconfirmed users still get their own message.
+  def inactive_message
+    discarded? ? :discarded : super
+  end
+
   # def jwt_payload
   #   super.merge(foo: 'bar')
   # end

@@ -86,6 +86,47 @@ RSpec.describe User, type: :model do
     end
   end
 
+  # Discarded users must not authenticate, per the discard gem's Devise guide:
+  # https://github.com/jhawthorn/discard#working-with-devise
+  describe '#active_for_authentication?' do
+    subject { Fabricate(:user, email:, confirmed_at: Time.current) }
+
+    it 'is true for a kept user' do
+      expect(subject.active_for_authentication?).to be(true)
+    end
+
+    it 'is false for a discarded user who is otherwise confirmed and unlocked' do
+      subject.discard!
+
+      expect(subject.confirmed?).to be(true)
+      expect(subject.access_locked?).to be(false)
+      expect(subject.active_for_authentication?).to be(false)
+    end
+
+    it 'is true again after the user is undiscarded' do
+      subject.discard!
+      subject.undiscard!
+
+      expect(subject.active_for_authentication?).to be(true)
+    end
+  end
+
+  describe '#inactive_message' do
+    subject { Fabricate(:user, email:, confirmed_at: Time.current) }
+
+    it 'is :discarded for a discarded user' do
+      subject.discard!
+
+      expect(subject.inactive_message).to eq(:discarded)
+    end
+
+    it "keeps Devise's message for a kept user who is locked" do
+      subject.lock_access!(send_instructions: false)
+
+      expect(subject.inactive_message).to eq(:locked)
+    end
+  end
+
   describe '#admin?', skip: "this feature isn't available yet" do
     subject { Fabricate(:user, email:) }
 
