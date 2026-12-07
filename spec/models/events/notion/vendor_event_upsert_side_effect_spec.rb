@@ -22,10 +22,12 @@ RSpec.describe 'Notion vendor event upsert side effect', type: :model do
   %i[vendor_created vendor_updated].each do |variant|
     context "for a #{variant} event" do
       let(:metadatum) { Fabricate(:notion_webhook_event_metadatum, variant:) }
+      # A `def` can't see the block-local `variant`, so the fabricator name goes through a let.
+      let(:event_fabricator) { :"#{variant}_event" }
 
       # Mirrors Notion::PersistEventWorkflow: create, then attach the webhook and save again.
       def persist_event(metadatum)
-        event = Fabricate(:"#{variant}_event", metadatum:)
+        event = Fabricate(event_fabricator, metadatum:)
         event.eventable = webhook
         event.save!
         event
