@@ -3,6 +3,10 @@
 module AdministratorNavigable
   extend ActiveSupport::Concern
 
+  # Hosts the ngrok agent serves tunnels on. Matched as a suffix of the request
+  # host, so a lookalike such as `x.ngrok.dev.example.com` is not a match.
+  NGROK_HOST_PATTERN = %r{\.ngrok(?:-free)?\.(?:dev|app|io)\z}
+
   included do
     include SharedNavigable
 
@@ -29,6 +33,16 @@ module AdministratorNavigable
         ENV['PUBLIC_DOMAIN_URL'].present?
       end
     end
+
+    # Whether this request reached the app through an ngrok tunnel. Detected
+    # per request from the host, the server-side twin of `isDevProxied()` in
+    # app/frontend/utils/index.ts. The env (e.g. PUBLIC_DOMAIN_URL) is not a
+    # signal: .env.development names an ngrok host whether or not the tunnel
+    # is running.
+    def ngrok_proxy_in_use?
+      NGROK_HOST_PATTERN.match?(request.host.to_s)
+    end
+
     def admin_menu
       @admin_menu ||= [
         { label: I18n.t("globals.shared.navbar.products"), path: '/products', admin: true },
@@ -106,7 +120,7 @@ module AdministratorNavigable
           admin: true,
           enabled: true,
         },
-        {
+        ngrok_proxy_in_use? && {
           label: 'Proxy Endpoints',
           url: 'https://dashboard.ngrok.com/endpoints?sortBy=updatedAt&orderBy=desc',
           admin: true,
