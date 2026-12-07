@@ -4,10 +4,10 @@ require 'lib/admin_scope_constraint'
 
 Rails.application.routes.draw do
   # Liveness check for uptime monitors (Render, Better Stack). Served by Rails'
-  # built-in Rails::HealthController: 200 once the app has booted, 500 if boot
-  # raised. /up is the Rails default (and what silence_healthcheck_path keeps out
-  # of the production logs); /healthz is the conventional alias some monitors
-  # expect.
+  # built-in Rails::HealthController: 200 if the app booted, no response if it
+  # didn't. /up is the Rails default and the only path silence_healthcheck_path
+  # keeps out of the production logs, so point monitors at /up; /healthz is the
+  # conventional alias for tools that expect it.
   get 'up', to: 'rails/health#show', as: :rails_health_check
   get 'healthz', to: 'rails/health#show'
 
