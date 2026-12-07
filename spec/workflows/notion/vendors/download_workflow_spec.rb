@@ -7,6 +7,11 @@ RSpec.describe Notion::Vendors::DownloadWorkflow, type: :workflow do
   let(:vendor_name) { 'Acme Supplies LLC' }
   let(:vendor_email) { "billing+#{SecureRandom.hex(4)}@acme.example" }
   let(:page_url) { 'https://www.notion.so/Acme-Supplies-LLC-24a31362306980089254ce1db0e13474' }
+  let(:vendor_database_id) { SecureRandom.uuid }
+  let!(:webhook) { Fabricate(:notion_webhook, data: { vendor_database_id: }) }
+  # Notion returns the parent id without dashes in some payloads; the check
+  # must not depend on the format.
+  let(:page_database_id) { vendor_database_id.delete('-') }
   # Property names are deliberately not "Name"/"Email": the workflow finds the
   # title and email properties by their Notion type, not by column name.
   let(:record_data) do
@@ -14,6 +19,7 @@ RSpec.describe Notion::Vendors::DownloadWorkflow, type: :workflow do
       'object' => 'page',
       'id' => remote_record_id,
       'url' => page_url,
+      'parent' => { 'type' => 'database_id', 'database_id' => page_database_id },
       'created_time' => '2025-08-09T17:52:00.000Z',
       'last_edited_time' => '2025-08-25T00:37:00.000Z',
       'properties' => {
@@ -77,6 +83,18 @@ RSpec.describe Notion::Vendors::DownloadWorkflow, type: :workflow do
 
     it { is_expected.to be_a_success }
     it { expect(result.record.email).to be_nil }
+
+    context 'and the linked vendor already has an email' do
+      let!(:existing_vendor) do
+        Fabricate(:vendor, email: 'kept@acme.example',
+                           metadata: { 'contacts' => [], 'notion_page_id' => remote_record_id })
+      end
+
+      it 'keeps it' do
+        result
+        expect(existing_vendor.reload.email).to eq('kept@acme.example')
+      end
+    end
   end
 
   context 'when a source event is given' do
@@ -136,10 +154,42 @@ RSpec.describe Notion::Vendors::DownloadWorkflow, type: :workflow do
     it { expect(result.message).to eq('Notion is down') }
   end
 
+  context 'when the page is not in the vendor database' do
+    let(:page_database_id) { SecureRandom.uuid }
+
+    it_behaves_like 'a failed vendor upsert'
+    it { expect(result.message).to eq('Notion page is not in the vendor database') }
+  end
+
+  context 'when no vendor database is configured' do
+    let!(:webhook) { Fabricate(:notion_webhook) }
+
+    it_behaves_like 'a failed vendor upsert'
+  end
+
+  context 'when the source event belongs to a webhook' do
+    let(:other_database_id) { SecureRandom.uuid }
+    let(:source_event) do
+      Fabricate(:vendor_created_event, integration: :notion,
+                                       eventable: Fabricate(:webhook, data: { vendor_database_id: other_database_id }))
+    end
+
+    it 'checks the page against that webhook' do
+      expect(result).to be_a_failure
+    end
+
+    context 'whose vendor database holds the page' do
+      let(:page_database_id) { other_database_id }
+
+      it { is_expected.to be_a_success }
+    end
+  end
+
   context 'when the remote record id is not a Notion id' do
     let(:remote_record_id) { '../users/me' }
 
     it_behaves_like 'a failed vendor upsert'
+    it { expect(result.message).to eq('Invalid Notion page id') }
 
     it 'never calls the Notion API' do
       result

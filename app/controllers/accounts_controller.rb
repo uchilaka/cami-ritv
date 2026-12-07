@@ -126,6 +126,7 @@ class AccountsController < ApplicationController
     params
       .require(:account)
       .permit(*CreateAccountWorkflow.allowed_parameter_keys, metadata: {})
+      .tap { |account_params| strip_system_metadata(account_params) }
   end
 
   def create_profile_params
@@ -143,6 +144,20 @@ class AccountsController < ApplicationController
         account: [*update_account_param_keys, metadata: {}],
         profile: create_profile_param_keys
       )
+      .tap { |permitted| strip_system_metadata(permitted[:account]) }
+  end
+
+  # Metadata keys the app writes for itself. Notion::Vendors::DownloadWorkflow
+  # finds a vendor by metadata['notion_page_id'], so a member who could set it
+  # could point another vendor's Notion page at their own account (LAR-288).
+  # TODO: [LAR-704] Drop this once the Notion link has its own column.
+  SYSTEM_METADATA_KEYS = %w[notion_page_id notion_url].freeze
+
+  def strip_system_metadata(account_params)
+    metadata = account_params&.dig(:metadata)
+    return if metadata.blank?
+
+    SYSTEM_METADATA_KEYS.each { |key| metadata.delete(key) }
   end
 
   def update_account_param_keys

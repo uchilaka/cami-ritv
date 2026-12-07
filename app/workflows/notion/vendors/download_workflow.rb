@@ -34,23 +34,50 @@ module Notion
       private
 
       def fetch_page
-        raise ArgumentError, "Invalid Notion page id: #{page_id.inspect}" unless NOTION_ID_FORMAT.match?(page_id.to_s)
+        # The value is left out of the message: it is unverified webhook input
+        # of any length, and the message ends up in the error log.
+        raise ArgumentError, 'Invalid Notion page id' unless NOTION_ID_FORMAT.match?(page_id.to_s)
 
         context.record_data = Notion::Client.new.get_entity(id: page_id, type: 'page')
         raise 'No data returned from Notion' if record_data.blank?
 
+        verify_vendor_database!(record_data)
         record_data
       end
 
+      # The webhook payload says which database a page belongs to, but webhook
+      # signatures are not verified yet, so that claim can be forged. Trust only
+      # the parent Notion returned for the page itself.
+      def verify_vendor_database!(page)
+        expected = vendor_database_id
+        actual = page.dig('parent', 'database_id')
+        return if expected.present? && normalize_id(actual) == normalize_id(expected)
+
+        raise ArgumentError, 'Notion page is not in the vendor database'
+      end
+
+      def vendor_database_id
+        webhook = source_event&.eventable || ::Webhook.find_by(slug: 'notion')
+        webhook&.data&.dig('vendor_database_id')
+      end
+
+      def normalize_id(id)
+        id.to_s.delete('-').downcase
+      end
+
       # Vendors are linked to their Notion page by metadata['notion_page_id']
-      # rather than a dedicated column, so this slice needs no migration. The
-      # lookup is a sequential scan of the vendors; add an expression index on
-      # (metadata->>'notion_page_id') if that table grows.
+      # rather than a dedicated column, so this slice needs no migration.
+      # AccountsController strips the key from user-submitted metadata so a
+      # member can't claim another vendor's page. The lookup is a sequential
+      # scan with no uniqueness guarantee.
+      # TODO: [LAR-704] Unique index (or dedicated column) for the Notion link.
       def upsert_vendor(page)
         properties = page['properties'] || {}
         vendor = Vendor.find_by("metadata->>'notion_page_id' = ?", page['id']) || Vendor.new
         vendor.display_name = title_from(properties)
-        vendor.email = first_value_of_type(properties, 'email')
+        # A blank Notion email leaves the vendor's email alone rather than clearing it.
+        email = first_value_of_type(properties, 'email')
+        vendor.email = email if email.present?
         vendor.metadata = vendor.metadata.to_h.stringify_keys.merge(
           'notion_page_id' => page['id'],
           'notion_url' => page['url']
