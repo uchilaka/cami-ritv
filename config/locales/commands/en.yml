@@ -162,6 +162,30 @@ en:
               names consistent across development and production configurations to ensure
               compatibility as CLI features are updated to support app instances across these
               environments. If no service name is specified, all services will be stopped and removed.
+      pinentry:
+        setup:
+          short_desc: Configure gpg-agent to use pinentry-mac for passphrase prompts
+          long_desc: >
+            This command creates the gpg-agent configuration file (~/.gnupg/gpg-agent.conf by default)
+            if it does not exist and sets its `pinentry-program` directive to Homebrew's `pinentry-mac`,
+            as described by `brew info pinentry-mac`. Other directives in an existing file are kept.
+            An existing `pinentry-program` pointing somewhere else is only replaced with --force.
+          options:
+            gnupg_home:
+              short_desc: The GnuPG home directory (defaults to $GNUPGHOME, then ~/.gnupg)
+            program:
+              short_desc: The pinentry program path (defaults to <brew --prefix>/bin/pinentry-mac)
+            force:
+              short_desc: Replace an existing pinentry-program directive that points elsewhere
+          unsupported_os_msg: pinentry-mac is only available on macOS.
+          program_missing_msg: >
+            No executable pinentry program found at %{program}. Install it with `brew install pinentry-mac`,
+            or pass its path with --program.
+          already_configured_msg: "%{conf_path} is already configured to use %{program}."
+          conflict_msg: >
+            %{conf_path} already sets pinentry-program to %{configured}. Re-run with --force to replace it.
+          completed_msg: >
+            Updated %{conf_path}. Restart gpg-agent to pick up the change: gpgconf --kill gpg-agent
     images:
       build:
         short_desc: Build the container image for a service
