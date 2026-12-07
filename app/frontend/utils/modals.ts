@@ -24,7 +24,19 @@ export const initializeModal = ($targetEl: HTMLDivElement) => {
     'button[type=submit]'
   );
 
-  const modalOptions = parseModalOptionsFromDataset($targetEl.dataset);
+  const modalOptions: Partial<ModalOptions> = {
+    ...parseModalOptionsFromDataset($targetEl.dataset),
+    onHide: () => {
+      // Opt-in: empty the turbo-frame the modal was loaded into, so the next
+      // click on the same link fetches it again instead of finding the frame
+      // already at that src. Off by default to keep existing modals as-is.
+      if ($targetEl.dataset.modalResetFrame !== 'true') return;
+
+      const frame = $targetEl.closest('turbo-frame');
+      frame?.removeAttribute('src');
+      frame?.replaceChildren();
+    },
+  };
   console.debug({ modalElement: $targetEl, modalOptions });
 
   // Initialize modal
@@ -38,6 +50,14 @@ export const initializeModal = ($targetEl: HTMLDivElement) => {
   hideModalBtn?.addEventListener('click', () => {
     modal.hide();
   });
+  // Close buttons that hide the modal client-side, with no frame round trip
+  $targetEl
+    .querySelectorAll<HTMLElement>('[data-modal-dismiss]')
+    .forEach(dismissBtn => {
+      dismissBtn.addEventListener('click', () => {
+        modal.hide();
+      });
+    });
   return modal;
 };
 
