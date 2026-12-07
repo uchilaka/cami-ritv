@@ -27,4 +27,18 @@ RSpec.describe AccountsController, type: :controller do
       expect { controller.send(:strip_system_metadata, nil) }.not_to raise_error
     end
   end
+
+  # Pins the wiring, not just the helper: without it, dropping the .tap from
+  # create_account_params would leave every example above passing.
+  describe '#create_account_params' do
+    before do
+      controller.params = ActionController::Parameters.new(
+        account: { display_name: 'Acme', metadata: { 'notion_page_id' => SecureRandom.uuid, 'echo' => 'ack' } }
+      )
+    end
+
+    it 'strips the Notion link from submitted metadata' do
+      expect(controller.send(:create_account_params)[:metadata].to_h).to eq('echo' => 'ack')
+    end
+  end
 end
