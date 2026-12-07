@@ -70,8 +70,8 @@ module Notion
         properties.values.find { |property| property['type'] == type }&.dig(type).presence
       end
 
-      # TODO: [LAR-288] Notify admins on success, and alert a Slack channel on
-      #   these error logs. Both are separate tickets, per LAR-288.
+      # TODO: [LAR-703] Alert a Slack channel on these error logs.
+      # TODO: [LAR-702] Notify admins when a new Vendor is created (in #call).
       def handle_failure(error)
         source_event.fail! if source_event&.may_fail?
         Rails.logger.error(
