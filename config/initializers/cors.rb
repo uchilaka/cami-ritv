@@ -11,7 +11,10 @@ Rails.application.config.middleware.insert_before 0, Rack::Cors do
   allow do
     # Each allowed host is escaped and anchored at both ends. Unescaped, its dots
     # match any character; unanchored, `accounts.larcity.com.attacker.tld` would
-    # match too. Either way a lookalike origin could read /api/* responses.
+    # match too. Either way a lookalike origin passes the CORS check for /api/*.
+    # With no `credentials: true` below, the browser sends no cookies, so the
+    # exposure is limited to requests made with the caller's own Authorization
+    # header. Review this list again before ever enabling credentials.
     allowed_host_origins = Rails.application.config_for(:allowed_hosts).map do |host|
       %r{\Ahttps?://#{Regexp.escape(host)}(?::\d+)?\z}
     end
