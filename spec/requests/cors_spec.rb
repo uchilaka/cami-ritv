@@ -40,6 +40,8 @@ RSpec.describe 'CORS origins', type: :request do
   it_behaves_like 'a rejected origin', 'https://accountsXlarcity.test'
   # A port must be digits only, so this can't smuggle a host in after the colon.
   it_behaves_like 'a rejected origin', 'https://accounts.larcity.test:evil.tld'
+  # Nothing may follow the host and port, so `\z` (not `$`) ends the pattern.
+  it_behaves_like 'a rejected origin', 'https://accounts.larcity.test/x'
   # The separate lar.city pattern is anchored too.
   it_behaves_like 'a rejected origin', 'https://accounts.lar.city.attacker.tld'
 end
