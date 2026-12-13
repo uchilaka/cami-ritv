@@ -55,7 +55,7 @@ class PhoneNumber < NestedModel
     if phone.invalid?
       errors.add(
         :value,
-        I18n.t('validators.errors.invalid_phone_number', value: "'#{value}'")
+        I18n.t('globals.validators.errors.invalid_phone_number', value: "'#{value}'")
       )
       return
     end

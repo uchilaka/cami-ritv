@@ -23,7 +23,7 @@ module Demonstrable
 
     def showcase_nav_item
       {
-        name: I18n.t('shared.navbar.demos'),
+        name: I18n.t('globals.shared.navbar.demos'),
         href: '#',
         submenu: [
           { name: 'InertiaJS Dashboard', href: '/demos/hello-inertia-rails' },

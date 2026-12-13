@@ -15,7 +15,7 @@ export const content = [
   './app/views/**/*.{html,html.erb,erb}',
   './app/views/devise/**/*.{html,html.erb,erb}',
   './config/locales/ctas/*.rb',
-  './config/locales/defaults/*.rb',
+  './config/locales/globals/*.rb',
   './config/locales/devise.*.{yml,yaml}',
 ];
 
