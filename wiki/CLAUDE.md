@@ -75,7 +75,7 @@ updated: YYYY-MM-DD
 verified_at: <commit sha>    # the commit whose code this page was checked against
 cites:                       # repo paths this page makes claims about
   - app/models/invoice.rb
-  - config/initializers/omniauth.rb
+  - config/initializers/devise.rb
 ---
 ```
 
