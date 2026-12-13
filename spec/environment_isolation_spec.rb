@@ -2,6 +2,7 @@
 
 require 'rails_helper'
 require 'open3'
+require 'tmpdir'
 
 # Contracts that keep a test run from inheriting a development-shaped environment.
 #
@@ -107,6 +108,48 @@ RSpec.describe 'environment isolation' do
       aggregate_failures do
         expect(status).not_to be_success
         expect(output).to include('RUBY_ENV is not set')
+      end
+    end
+
+    # .tool-versions is the single source of truth for the Node version (LAR-342). These
+    # run .envrc in a throwaway git repo so the version under test can differ from the
+    # real one -- otherwise a hardcoded export would pass just by happening to match.
+    describe 'NODENV_VERSION' do
+      def source_envrc_with(tool_versions)
+        Dir.mktmpdir do |dir|
+          FileUtils.cp(Rails.root.join('.envrc'), dir)
+          File.write(File.join(dir, '.tool-versions'), tool_versions)
+          File.write(File.join(dir, '.env.test'), '')
+          system('git', 'init', '--quiet', dir, exception: true)
+
+          Open3.capture3(
+            {
+              'RUBY_ENV' => 'test',
+              'NODENV_VERSION' => nil,
+              'CONTAINER_REGISTRY_HOST' => 'registry.example.test',
+              'CONTAINER_NAME_PREFIX' => 'example',
+            },
+            'bash', '-c', 'source .envrc >&2 && printf %s "$NODENV_VERSION"', chdir: dir
+          )
+        end
+      end
+
+      it 'is exported from the nodejs entry in .tool-versions' do
+        stdout, stderr, status = source_envrc_with("nodejs 99.1.2\nruby 3.4.13\n")
+
+        aggregate_failures do
+          expect(status).to be_success, stderr
+          expect(stdout).to eq('99.1.2')
+        end
+      end
+
+      it 'refuses to load when .tool-versions has no nodejs entry' do
+        _stdout, stderr, status = source_envrc_with("ruby 3.4.13\n")
+
+        aggregate_failures do
+          expect(status).not_to be_success
+          expect(stderr).to include('.tool-versions')
+        end
       end
     end
   end
