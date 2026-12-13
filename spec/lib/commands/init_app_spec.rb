@@ -114,11 +114,27 @@ RSpec.describe InitApp, type: :command_stack do
         expect(Rails::Command).not_to receive(:invoke)
         instance.apply_data_migrations
       end
+
+      it 'does not switch the database connection' do
+        expect(ActiveRecord::Base).not_to receive(:establish_connection)
+        instance.apply_data_migrations
+      end
     end
 
     context 'without --skip-migrations' do
+      # Stubbed so the spec never swaps out the pool the test transaction runs on.
+      before { allow(ActiveRecord::Base).to receive(:establish_connection) }
+
       it 'invokes the data migration command' do
         expect(Rails::Command).to receive(:invoke).with('data:migrate')
+        instance.apply_data_migrations
+      end
+
+      # data:migrate runs on whatever ActiveRecord::Base is connected to, so the primary
+      # database has to be targeted first -- not left to the order #kick_stores runs in.
+      it 'targets the primary database before invoking data:migrate' do
+        expect(ActiveRecord::Base).to receive(:establish_connection).with(:primary).ordered
+        expect(Rails::Command).to receive(:invoke).with('data:migrate').ordered
         instance.apply_data_migrations
       end
     end
