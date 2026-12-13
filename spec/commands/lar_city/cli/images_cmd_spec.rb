@@ -171,6 +171,42 @@ let(:options) { { dry_run: dry_run } }
 
         it { expect(result).to eq(expected_name) }
       end
+
+      describe '#success?' do
+        subject(:success) { command.send(:success?) }
+
+        before { command.instance_variable_set(:@result, build_result) }
+
+        context 'when the build output reports the image as built' do
+          let(:build_result) { ' Image accounts-web Built' }
+
+          it { expect(success).to be(true) }
+        end
+
+        context 'when the build output is lowercase' do
+          let(:build_result) { ' image accounts-web built' }
+
+          it { expect(success).to be(true) }
+        end
+
+        context 'when the build output is uppercase' do
+          let(:build_result) { ' IMAGE accounts-web BUILT' }
+
+          it { expect(success).to be(true) }
+        end
+
+        context 'when the build output does not report a built image' do
+          let(:build_result) { 'failed to solve: process did not complete successfully' }
+
+          it { expect(success).to be(false) }
+        end
+
+        context 'when the build produced no output' do
+          let(:build_result) { nil }
+
+          it { expect(success).to be(false) }
+        end
+      end
     end
   end
 end

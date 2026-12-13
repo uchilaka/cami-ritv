@@ -180,8 +180,7 @@ module LarCity
         def success?
           return true if result.is_a?(Process::Status) && result.success?
 
-          # TODO: [LAR-339] Make this regex test case-insensitive while using %r
-          %r{Image (.*) Built}.match?(result)
+          %r{Image (.*) Built}i.match?(result)
         end
 
         def has_build_config?(name)
