@@ -14,6 +14,7 @@ require 'lar_city/cli/interruptible'
 require 'lar_city/cli/reversible'
 require 'lar_city/cli/runnable'
 require 'pg'
+require 'shellwords'
 
 module LarCity
   module BaseCmdStack
@@ -79,10 +80,11 @@ module LarCity
           database_config_from_env[target].values_at(:user, :host, :port, :name)
         raise ArgumentError, 'db_name is required' if db_name.blank?
 
-        result =
-          run "pg_isready --port #{port}",
-              "-U #{user}", "-h #{host}", "-d #{db_name}",
-              inline: true, eval: true
+        # Runnable#run joins these into one string and runs it through a shell, so every
+        # value from ENV is escaped to keep it a single literal argument.
+        flags = { '--port' => port, '-U' => user, '-h' => host, '-d' => db_name }
+        args = flags.map { |flag, value| "#{flag} #{Shellwords.escape(value.to_s)}" }
+        result = run 'pg_isready', *args, inline: true, eval: true
         %r{accepting connections}.match?(result)
       end
 
@@ -100,8 +102,10 @@ module LarCity
 
       def crm_database_config_from_env
         {
-          host: ENV.fetch('PG_DATABASE_HOST', 'crm-store'),
-          port: ENV.fetch('PG_DATABASE_PORT', '5432'),
+          # The CRM shares the app-store Postgres server (the separate crm-store service
+          # is gone), so its connection falls back to the primary's host and port.
+          host: ENV.fetch('PG_DATABASE_HOST') { ENV.fetch('APP_DATABASE_HOST') },
+          port: ENV.fetch('PG_DATABASE_PORT') { ENV.fetch('APP_DATABASE_PORT', '5432') },
           user: ENV.fetch('APP_DATABASE_USER', 'postgres'),
           name: ENV.fetch('APP_DATABASE_NAME_CRM', "twenty_crm_#{detected_environment}"),
         }
