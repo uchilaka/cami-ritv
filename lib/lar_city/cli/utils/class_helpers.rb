@@ -35,11 +35,11 @@ module LarCity
         end
 
         def implements_verbose?(base)
-          base <= LarCity::CLI::BaseCmd || base.protected_methods.include?(:verbose?)
+          base <= LarCity::BaseCmd || base.protected_methods.include?(:verbose?)
         end
 
         def implements_pretend?(base)
-          base <= LarCity::CLI::BaseCmd ||
+          base <= LarCity::BaseCmd ||
             base.protected_methods.include?(:dry_run?) ||
             base.protected_methods.include?(:pretend?)
         end

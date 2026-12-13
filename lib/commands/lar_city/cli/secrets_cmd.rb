@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-require_relative 'base_cmd'
+require 'lar_city/base_cmd'
 require 'yaml'
 
 module LarCity
   module CLI
-    class SecretsCmd < BaseCmd
+    class SecretsCmd < LarCity::BaseCmd
       namespace 'secrets'
 
       no_commands do

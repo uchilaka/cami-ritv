@@ -4,11 +4,11 @@ require 'json'
 require 'yaml'
 require 'lib/lar_city/cli/control_flow_helpers'
 require 'lib/commands/features_cmd'
-require_relative 'base_cmd'
+require 'lar_city/base_cmd'
 
 module LarCity
   module CLI
-    class ImagesCmd < BaseCmd
+    class ImagesCmd < LarCity::BaseCmd
       attr_reader :result, :tag_result, :registry_auth_result, :push_result
 
       namespace :images

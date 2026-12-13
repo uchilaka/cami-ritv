@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-require 'commands/lar_city/cli/base_cmd'
+require 'lar_city/base_cmd'
 require 'awesome_print'
 
 module Fixtures
   module Zoho
-    class Serverinfo < LarCity::CLI::BaseCmd
+    class Serverinfo < LarCity::BaseCmd
       namespace 'zoho:serverinfo'
 
       method_option :region,

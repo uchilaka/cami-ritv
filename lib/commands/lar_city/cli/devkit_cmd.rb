@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-require_relative 'base_cmd'
+require 'lar_city/base_cmd'
 require 'uri'
 
 module LarCity
   module CLI
-    class DevkitCmd < BaseCmd
+    class DevkitCmd < LarCity::BaseCmd
       no_commands do
         include ControlFlowHelpers
         include GitOpsHelpers

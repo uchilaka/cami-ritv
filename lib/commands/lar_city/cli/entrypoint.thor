@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'base_cmd'
+require 'lar_city/base_cmd'
 require_relative 'datakit_cmd'
 require_relative 'devkit_cmd'
 require_relative 'secrets_cmd'
@@ -10,7 +10,7 @@ require_relative 'accounts_cmd'
 
 module LarCity
   module CLI
-    class Entrypoint < BaseCmd
+    class Entrypoint < LarCity::BaseCmd
       def self.system_bin_path
         '/usr/local/bin/lx-cli'
       end

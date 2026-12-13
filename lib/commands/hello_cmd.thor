@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require 'commands/lar_city/cli/base_cmd'
+require 'lar_city/base_cmd'
 
-class HelloCmd < LarCity::CLI::BaseCmd
+class HelloCmd < LarCity::BaseCmd
   namespace 'demo'
 
   def self.exit_on_failure?

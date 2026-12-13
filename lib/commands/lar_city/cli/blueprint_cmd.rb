@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-require_relative 'base_cmd'
+require 'lar_city/base_cmd'
 
 module LarCity
   module CLI
-    class BlueprintCmd < BaseCmd
+    class BlueprintCmd < LarCity::BaseCmd
       no_commands do
         include EnvHelpers
         include ControlFlowHelpers

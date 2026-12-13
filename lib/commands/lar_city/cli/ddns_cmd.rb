@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
 require 'lib/digital_ocean'
-require 'lib/commands/lar_city/cli/base_cmd'
+require 'lar_city/base_cmd'
 require 'lar_city/cli/control_flow_helpers'
 
 module LarCity
   module CLI
     # Thor command for managing DNS records using DigitalOcean's API
-    class DDNSCmd < BaseCmd
+    class DDNSCmd < LarCity::BaseCmd
       # TODO: What was this included for? Review:
       #   https://github.com/uchilaka/cami-ritv/commit/ffdebd5898507d6d3c06836dfbd0484cbde79fb1#diff-6e6f348d1586f6d47928f4d11b7cb818e384665d94580db5c6ef24e5b2722a2f
       # include Thor::Actions

@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require 'commands/lar_city/cli/base_cmd'
+require 'lar_city/base_cmd'
 
 module Fixtures
-  class Accounts < LarCity::CLI::BaseCmd
+  class Accounts < LarCity::BaseCmd
     desc 'load', 'Load account fixtures'
     def load
       say 'Loading account fixtures...', Color::YELLOW
