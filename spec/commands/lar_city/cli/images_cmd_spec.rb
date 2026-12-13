@@ -172,6 +172,47 @@ let(:options) { { dry_run: dry_run } }
         it { expect(result).to eq(expected_name) }
       end
     end
+
+    # Kept out of the skip_in_ci group above: parsing build output needs no
+    # docker daemon or compose files, so CI can run it.
+    RSpec.describe ImagesCmd, type: :command do
+      describe '#built_image_id' do
+        subject(:image_id) { described_class.new([], {}).send(:built_image_id, output) }
+
+        context 'with BuildKit output naming the image' do
+          let(:output) do
+            <<~OUTPUT
+              #12 exporting to image
+              #12 exporting layers done
+              #12 writing image sha256:0123abcd done
+              #12 naming to registry.fly.io/cami-lab-worker:latest done
+              #12 DONE 0.1s
+              Image registry.fly.io/cami-lab-worker:latest Built
+            OUTPUT
+          end
+
+          it { expect(image_id).to eq('registry.fly.io/cami-lab-worker:latest') }
+        end
+
+        context 'with more than one image named' do
+          let(:output) { "naming to registry.test/accounts-web:latest\nnaming to registry.test/accounts-web:v2\n" }
+
+          it('returns the first') { expect(image_id).to eq('registry.test/accounts-web:latest') }
+        end
+
+        context 'without a naming line' do
+          let(:output) { "Image accounts-web Built\n" }
+
+          it { expect(image_id).to be_nil }
+        end
+
+        context 'when the result is not captured output' do
+          let(:output) { nil }
+
+          it { expect(image_id).to be_nil }
+        end
+      end
+    end
   end
 end
 
