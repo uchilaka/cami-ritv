@@ -134,9 +134,6 @@ services:
       GITCRYPT_KEY_BASE64: ${GITCRYPT_KEY_BASE64:?GITCRYPT_KEY_BASE64 must be set}
       HOSTNAME: ${HOSTNAME}
       SMTP_USER: ${SMTP_USER}
-      # TODO: [LAR-356] Nothing reads DEBUG_LEVEL; Rails log level comes from RAILS_LOG_LEVEL
-      #   (see config/application.rb). Remove this or map it to RAILS_LOG_LEVEL.
-      DEBUG_LEVEL: ${DEBUG_LEVEL:-warn}
       # "APP_SECRET", "CRM_REDIS_URL", "CRM_DATABASE_NAME", "SERVER_URL", "PUBLIC_DOMAIN_URL"
     labels: !override
       - "traefik.enable=true"
