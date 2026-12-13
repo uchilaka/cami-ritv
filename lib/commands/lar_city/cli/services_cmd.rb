@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'base_cmd'
+require_relative 'pinentry_cmd'
 require 'lar_city/cli/service_networks'
 
 module LarCity
@@ -214,6 +215,9 @@ module LarCity
       end
 
       map 'list' => :info
+
+      desc 'pinentry [SUBCOMMAND]', I18n.t('commands.services.pinentry.setup.short_desc')
+      subcommand 'pinentry', PinentryCmd
 
       desc 'logs', 'Show the logs of the services'
       def logs
