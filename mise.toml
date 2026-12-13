@@ -99,11 +99,19 @@ run           = "docker compose --profile $COMPOSE_PROFILE run --rm web bin/rail
 
 [tasks."debug:web"]
 description   = "Execute a command in the flagship service web container"
-run           = "docker compose --profile $COMPOSE_PROFILE run --rm -it web zsh"
+# zsh ships only in the Dockerfile `dev` stage (LAR-355); the default `runtime` image
+# and the published image have bash, so fall back to it. For zsh, build and run the
+# dev stage directly: docker build --target dev -f Dockerfile.web . (never via compose,
+# whose build also feeds the image publish path).
+run           = "docker compose --profile $COMPOSE_PROFILE run --rm -it web sh -c 'exec \"$(command -v zsh || command -v bash)\"'"
 
 [tasks."debug:worker"]
 description   = "Execute a command in the flagship service worker container"
-run           = "docker compose --profile $COMPOSE_PROFILE run --rm -it worker zsh"
+# zsh ships only in the Dockerfile `dev` stage (LAR-355); the default `runtime` image
+# and the published image have bash, so fall back to it. For zsh, build and run the
+# dev stage directly: docker build --target dev -f Dockerfile.web . (never via compose,
+# whose build also feeds the image publish path).
+run           = "docker compose --profile $COMPOSE_PROFILE run --rm -it worker sh -c 'exec \"$(command -v zsh || command -v bash)\"'"
 
 [tasks."start:web"]
 description   = "Start the flagship service and dependencies with web"
