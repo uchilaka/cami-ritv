@@ -162,14 +162,17 @@ git-crypt add-gpg-user USERID
 Use `bin/worktree-init` to create a worktree. **A plain `git worktree add` will fail on this repository.**
 
 ```shell
-# bin/worktree-init <name> [branch] [base-ref]
+# bin/worktree-init [--no-install] <name> [branch] [base-ref]
 bin/worktree-init llm-wiki spike/llm-wiki
 
 # Branch defaults to <name>; base-ref defaults to origin's default branch
 bin/worktree-init LAR-412 LAR-412/add-widget origin/main
+
+# An existing branch, local or only on origin, is checked out at its own head
+bin/worktree-init pr-317 fix/env-project-root
 ```
 
-Worktrees are created at `../cami-ritv-worktrees/<name>`, as a sibling of the main checkout.
+Worktrees are created at `../cami-ritv-worktrees/<name>`, as a sibling of the main checkout. The script leaves a worktree that runs with no manual steps: see [What the script finishes](#what-the-script-finishes).
 
 **Why the wrapper is needed.** `git-crypt` stores its symmetric key at `$GIT_DIR/git-crypt/keys/default`. A worktree gets its own `$GIT_DIR` (`.git/worktrees/<name>`) and does *not* inherit that key. Since `.gitattributes` marks the encrypted paths `filter=git-crypt` and `filter.git-crypt.required` is `true`, the checkout hard-fails on the first encrypted file and git rolls the entire worktree back:
 
@@ -180,7 +183,7 @@ fatal: .env.development: smudge filter git-crypt failed
 
 `yarn keys:unlock` cannot repair this after the fact — `git-crypt unlock` refuses to run unless the working tree is already clean, and a worktree created with `--no-checkout` reads as "every file deleted". So `bin/worktree-init` orders the steps the only way that works: register with `--no-checkout`, install the key into the new gitdir (`0600`, in a `0700` directory), then check out. It finishes by confirming a `.env.*` file no longer carries git-crypt's `\0GITCRYPT\0` header, so a silent ciphertext passthrough fails loudly here rather than confusingly at runtime.
 
-The script is idempotent — re-run it on a half-created worktree and it installs whatever is missing.
+The script is idempotent — re-run it on a half-created worktree and it installs whatever is missing. On a finished worktree it reports `Nothing to do`.
 
 **Repairing an existing worktree.** Re-run it with the worktree's name and it will adopt that worktree's real path, even if it does not sit at `../cami-ritv-worktrees/<name>` (some older worktrees are nested inside other worktrees). If the working tree holds ciphertext — the state a worktree lands in when it was checked out while the key was missing — it re-smudges just the git-crypt'd paths, which `git checkout` alone will not do, since those files already exist. It refuses if any encrypted path has **staged** changes, rather than discarding them. Unstaged modifications on those paths are expected and are the symptom being fixed: the clean filter re-encrypts ciphertext differently, so every affected file reads as modified.
 
@@ -212,44 +215,21 @@ So in a worktree, anything derived from `PROJECT_ROOT` — compose file paths, k
 
 Two consequences worth knowing:
 
-- Copying `.env.development.local` from the main checkout into a new worktree, as bootstrapping requires, **carries that hardcoded path with it**. Override `PROJECT_ROOT` in the worktree's own `.env.development.local` if anything you run depends on it.
+- Copying `.env.development.local` from the main checkout into a new worktree **carries that hardcoded path with it**. `bin/worktree-init` rewrites any `PROJECT_ROOT=` line in the files it copies to the worktree's path, and its self-check fails if the worktree still resolves to another one. A file you copy by hand gets no such rewrite.
 - The fix at `.envrc:17` is effectively dead while the `.env` files set this. Making it authoritative means removing `PROJECT_ROOT` from those files, or re-deriving it after they load.
 
 > Each worktree still ends up with its own copy of the key in its gitdir — that is git-crypt's design, not a choice this script makes. Removing a worktree removes its copy along with the gitdir.
 
-### Finishing a new worktree
+### What the script finishes
 
-`bin/worktree-init` deliberately stops at a decrypted checkout. A worktree shares git history but nothing else, so finish it in this order:
+After the decrypted checkout, `bin/worktree-init` finishes the worktree in this order. A worktree shares git history but nothing else, so each of these would otherwise be a manual step:
 
-```shell
-cd ../cami-ritv-worktrees/<name>
+1. **`mise trust` and `direnv allow` at the worktree's path.** Both trust by path, so every new worktree starts untrusted, and an untrusted `mise.toml` breaks PATH badly enough that coreutils (`sort`, `basename`, `head`) stop resolving.
+2. **Copy the gitignored files a checkout cannot produce** from the main checkout, only where the worktree has none yet: `.env.local`, `.env.tpl`, `.env.development.local`, `.env.test.local`, and `config/credentials/development.key` and `test.key`. That list is an allowlist: deployed environments' keys and env files (production, staging, lab, beta) and `git-crypt.key` stay behind, since a feature worktree has no use for them. Copy one by hand if a worktree really needs it. Copies are `0600`, and only their names are printed. `PROJECT_ROOT=` lines in the copied files are rewritten to the worktree's path.
+3. **`bundle install`, `yarn install` and `bin/rails tailwindcss:build`**, each skipped when already satisfied. `--no-install` skips all three.
+4. **Self-check.** `PROJECT_ROOT` must equal the worktree's path, `APP_DATABASE_USER` must be set (proof the gitignored env files loaded, per [LAR-367](https://linear.app/larcity-and-affiliates/issue/LAR-367)), and `bundle exec thor -T` must run. The last is skipped under `--no-install`. A failed check exits non-zero and says which one failed, without printing env values.
 
-# 1. Trust the toolchain config AT THIS PATH. mise trusts by path, so every new
-#    worktree is untrusted — and an untrusted mise.toml breaks PATH badly enough
-#    that coreutils (sort, basename, head) stop resolving.
-mise trust
-
-# 2. Allow direnv AT THIS PATH, for the same reason. .envrc runs under `set -e`,
-#    so if it aborts partway you get a half-built environment rather than an
-#    error, which is harder to spot.
-direnv allow
-
-# 3. Dependencies — shared history, but not shared installs
-bundle install
-yarn install
-```
-
-Then copy the gitignored files that are not in git and so cannot be checked out: `.env.*.local`, `.env.tpl`, and the Rails credential keys you actually need from `config/credentials/*.key`.
-
-> Copy only the credential keys the worktree needs — `development.key` and `test.key` for ordinary work. There is no reason for `production.key` or `staging.key` to exist in a feature worktree.
-
-Verify the worktree with:
-
-```shell
-bundle exec thor -T # loads the full Rails environment and lists Thor tasks
-```
-
-If that fails with `InvalidMessage` or `MissingKeys`, a credential key is missing. If it fails with `Gem::LoadError: You have already activated <gem> X, but your Gemfile requires Y`, worktrees on the same Ruby share one gemset and a stray build is shadowing the locked one — uninstall the stray version, keeping the one `bundle show <gem>` reports.
+If `thor -T` fails with `InvalidMessage` or `MissingKeys`, a credential key is missing. If it fails with `Gem::LoadError: You have already activated <gem> X, but your Gemfile requires Y`, worktrees on the same Ruby share one gemset and a stray build is shadowing the locked one — uninstall the stray version, keeping the one `bundle show <gem>` reports.
 
 ### Using the `secrets` CLI command
 
