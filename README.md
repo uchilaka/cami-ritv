@@ -4,8 +4,18 @@
 
 - Ruby: `3.4.13`
 - Mise: [mise.dev](https://mise.jdx.dev/getting-started.html)
-- Brew (only for macOS/Linux users): <https://brew.sh/>
+- Brew (only for macOS/Linux users, including WSL2): <https://brew.sh/>
 - Yarn v4+: [yarnpkg.com](https://yarnpkg.com/)
+
+### Developing on Windows (WSL2)
+
+On Windows, the app runs inside a WSL2 Linux distribution (e.g. Ubuntu), not natively. Follow the [setup steps](#setting-up-the-app) from your distribution's shell, with these differences:
+
+- **Keep the repository on the Linux filesystem** (e.g. `~/repos/cami`), not under `/mnt/c/...`. File access across the Windows mount is much slower, and file watchers (Vite, Rails reloading) can miss changes there.
+- **Homebrew runs on Linux too.** Install it in your distribution using the Linux instructions at <https://brew.sh/>. The `cask` entries in the `Brewfile.*` files are macOS desktop apps (VS Code, ngrok, pgAdmin, etc.); install the Windows versions of the ones you need on the Windows side instead.
+- **Docker** comes from Docker Desktop for Windows with WSL integration turned on for your distribution (`Settings > Resources > WSL Integration`). If your distribution can't reach Docker or hits permission errors on mounted directories, see [WSL2 issues](./docs/DOCKER_COMPOSE.md#wsl2-issues).
+- **Editor:** with the VS Code WSL extension, run `code cami.wsl2.code-workspace` from the repository root in your distribution's shell to open the project's WSL2 workspace.
+- **Tunnels (ngrok)** run from Windows PowerShell. See [Instructions for Windows](./docs/DEVELOPMENT.md#instructions-for-windows).
 
 ## Homework
 
@@ -47,8 +57,8 @@ brew bundle --file="Brewfile.$RAILS_ENV"
 # Use pre-compiled mise dependencies (optional)
 mise settings ruby.compile=false
 
-# Ensure dependencies required by postgresql are installed for your OS (if running on metal)
-open https://github.com/mise-plugins/mise-postgres
+# Ensure dependencies required by postgresql are installed for your OS (if running on metal):
+# see https://github.com/mise-plugins/mise-postgres (on WSL2, follow its Linux instructions)
 
 # Install mise-managed dependencies
 mise install
@@ -62,8 +72,8 @@ which direnv
 # Trust the .envrc file (you only need to do this once for the project on your system - until the file is changed)
 direnv allow
 
-# Make sure libpq is in your path
-export PATH="/usr/local/opt/libpq/bin:$PATH"
+# Make sure libpq is in your path (brew --prefix finds it on macOS, Linux and WSL2 alike)
+export PATH="$(brew --prefix libpq)/bin:$PATH"
 
 # Install gem dependencies
 bundle install
