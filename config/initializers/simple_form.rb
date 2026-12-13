@@ -195,6 +195,12 @@ SimpleForm.setup do |config|
   # config.time_zone_priority = nil
 
   # Default priority for country inputs.
+  #
+  # Country inputs render through the country_select gem: `f.input :country`,
+  # or any attribute whose name contains "country", becomes a select of ISO
+  # 3166 alpha-2 codes. Pass `priority: %w[US NG]` per input to pin countries
+  # to the top; country_select sorts that group by name. Left nil here until
+  # there is a product default to set.
   # config.country_priority = nil
 
   # When false, do not use translations for labels.

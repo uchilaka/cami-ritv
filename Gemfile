@@ -65,6 +65,8 @@ gem 'omniauth-google-oauth2', '~> 1.2'
 gem 'omniauth-rails_csrf_protection'
 gem 'rack-cors', '~> 2.0'
 gem 'simple_form', '~> 5.4'
+# Backs simple_form's :country input (f.input :country); see config/initializers/simple_form.rb
+gem 'country_select', '~> 11.0'
 
 # Not supported yet on Rails 8.0
 # gem 'active_record_extended'
