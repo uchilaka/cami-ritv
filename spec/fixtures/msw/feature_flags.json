@@ -1,7 +1,6 @@
 {
   "features": {
     "feat__google_omniauth": true,
-    "feat__navbar_v2": true,
     "feat__accounts": true,
     "feat__dashboard": true,
     "feat__services": true,
@@ -16,7 +15,6 @@
   },
   "flags": [
     "feat__google_omniauth",
-    "feat__navbar_v2",
     "feat__accounts",
     "feat__dashboard",
     "feat__services",
