@@ -1,0 +1,17 @@
+<%#
+  Interactive JSON block. `invoice_json_viewer.tsx` replaces the textarea with a
+  collapsible tree; without that script (e.g. the invoice modal) or if the
+  payload fails to parse, the readonly textarea stays as the fallback.
+
+  The payload rides in an attribute rather than a <script> tag so that Rails'
+  attribute escaping covers it: no </script> breakout to worry about.
+%>
+<%
+  id ||= "json-viewer--#{SecureRandom.uuid_v4}"
+  label ||= 'JSON'
+  value = local_assigns.fetch(:value, nil)
+  rows ||= 8
+%>
+<%= tag.div data: { json_viewer: value.to_json, json_viewer_label: label } do %>
+  <%= render('shared/readonly-textarea', id:, label:, rows:, value: JSON.pretty_generate(value)) %>
+<% end %>
