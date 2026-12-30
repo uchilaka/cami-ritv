@@ -77,3 +77,11 @@ Fabricator(:deal_updated_event, from: :generic_event) do
     end
   end
 end
+
+%i[vendor_created vendor_updated].each do |variant|
+  Fabricator(:"#{variant}_event", from: :generic_event) do
+    status { 'pending' }
+    type "Notion::#{variant.to_s.camelize}Event"
+    metadatum { Fabricate(:notion_webhook_event_metadatum, variant:) }
+  end
+end
